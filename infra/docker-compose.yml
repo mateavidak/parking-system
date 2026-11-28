@@ -1,0 +1,94 @@
+name: parking-system
+
+services:
+  parking-db:
+    image: postgres:16
+    container_name: parking-db
+    environment:
+      POSTGRES_DB: ${PARKING_DB_NAME:-parking_db}
+      POSTGRES_USER: ${PARKING_DB_USERNAME:-parking_user}
+      POSTGRES_PASSWORD: ${PARKING_DB_PASSWORD:-parking_dev_pass}
+    ports:
+      - "${PARKING_DB_PORT:-5433}:5432"
+    volumes:
+      - parking-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PARKING_DB_USERNAME:-parking_user} -d ${PARKING_DB_NAME:-parking_db}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  psp-db:
+    image: postgres:16
+    container_name: psp-db
+    environment:
+      POSTGRES_DB: ${PSP_DB_NAME:-psp_db}
+      POSTGRES_USER: ${PSP_DB_USERNAME:-psp_user}
+      POSTGRES_PASSWORD: ${PSP_DB_PASSWORD:-psp_dev_pass}
+    ports:
+      - "${PSP_DB_PORT:-5434}:5432"
+    volumes:
+      - psp-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PSP_DB_USERNAME:-psp_user} -d ${PSP_DB_NAME:-psp_db}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  bank-db:
+    image: postgres:16
+    container_name: bank-db
+    environment:
+      POSTGRES_DB: ${BANK_DB_NAME:-bank_db}
+      POSTGRES_USER: ${BANK_DB_USERNAME:-bank_user}
+      POSTGRES_PASSWORD: ${BANK_DB_PASSWORD:-bank_dev_pass}
+    ports:
+      - "${BANK_DB_PORT:-5435}:5432"
+    volumes:
+      - bank-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BANK_DB_USERNAME:-bank_user} -d ${BANK_DB_NAME:-bank_db}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  paypal-db:
+    image: postgres:16
+    container_name: paypal-db
+    environment:
+      POSTGRES_DB: ${PAYPAL_DB_NAME:-paypal_db}
+      POSTGRES_USER: ${PAYPAL_DB_USERNAME:-paypal_user}
+      POSTGRES_PASSWORD: ${PAYPAL_DB_PASSWORD:-paypal_dev_pass}
+    ports:
+      - "${PAYPAL_DB_PORT:-5436}:5432"
+    volumes:
+      - paypal-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PAYPAL_DB_USERNAME:-paypal_user} -d ${PAYPAL_DB_NAME:-paypal_db}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  crypto-db:
+    image: postgres:16
+    container_name: crypto-db
+    environment:
+      POSTGRES_DB: ${CRYPTO_DB_NAME:-crypto_db}
+      POSTGRES_USER: ${CRYPTO_DB_USERNAME:-crypto_user}
+      POSTGRES_PASSWORD: ${CRYPTO_DB_PASSWORD:-crypto_dev_pass}
+    ports:
+      - "${CRYPTO_DB_PORT:-5437}:5432"
+    volumes:
+      - crypto-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CRYPTO_DB_USERNAME:-crypto_user} -d ${CRYPTO_DB_NAME:-crypto_db}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  parking-db-data:
+  psp-db-data:
+  bank-db-data:
+  paypal-db-data:
+  crypto-db-data:
