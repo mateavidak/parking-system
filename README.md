@@ -3,3 +3,92 @@
 Web application for managing parking sessions and online payments, developed as part of the Electronic Payment Systems course.
 
 The system allows users to select parking zones, manage vehicles, pay for parking and extend active parking sessions. Payments are processed through a separate Payment Service Provider (PSP).
+
+## Sistem
+
+| Sistem | Komponente | Uloga |
+|---|---|---|
+| Online parking | `parking-backend`, `parking-frontend`, baza `parking-db` | izbor zone, vozila, plaćanje i produžavanje parking sesije |
+| PSP (Payment Service Provider) | `psp-backend`, `psp-frontend`, baza `psp-db` | potpuno odvojen sistem: stranica za izbor načina plaćanja i PSP dashboard; plugini CARD i QR rade unutar `psp-backend`-a i pozivaju banku |
+| Banka (Acquirer) | `bank-backend`, baza `bank-db` | plaćanje karticom i QR kodom (frontend banke se pravi kasnije) |
+| PayPal plugin | `paypal-service`, baza `paypal-db` | REMOTE plugin PSP-a (PayPal sandbox), bez frontenda |
+| Kripto plugin | `crypto-service`, baza `crypto-db` | REMOTE plugin PSP-a (blockchain testnet), bez frontenda |
+
+Sva komunikacija ide preko HTTPS-a sa sertifikatima koje izdaje lokalni CA.
+
+## Komponente i portovi
+
+| Komponenta | Port | DB kontejner | DB port | DB ime |
+|---|---|---|---|---|
+| parking-backend | 8443 | parking-db | 5433 | parking_db |
+| psp-backend | 8444 | psp-db | 5434 | psp_db |
+| bank-backend | 8445 | bank-db | 5435 | bank_db |
+| paypal-service | 8446 | paypal-db | 5436 | paypal_db |
+| crypto-service | 8447 | crypto-db | 5437 | crypto_db |
+| parking-frontend | 4201 | – | – | – |
+| psp-frontend | 4202 | – | – | – |
+
+Korisnici, lozinke i sve env varijable su u [docs/KONVENCIJE.md](docs/KONVENCIJE.md) i [infra/.env.example](infra/.env.example).
+
+## Preduslovi
+
+- Windows + Git Bash
+- JDK 21 (`java -version`)
+- Node.js 24.22.3 (`node -v`, videti `.nvmrc`)
+- Docker Desktop (`docker info`)
+- OpenSSL (dolazi uz Git Bash)
+
+Spring Boot 4.2.0 i Angular 22.3.0 se ne instaliraju posebno, nego dolaze preko Maven Wrapper-a i `npm install`.
+
+## Pokretanje (jedan računar)
+
+Sve komande se pokreću iz korena repozitorijuma, u Git Bash-u.
+
+1. Generisanje sertifikata (lokalni CA i sertifikati za sve komponente):
+   ```bash
+   bash infra/certs/generate-certs.sh
+   ```
+2. Dodavanje `infra/certs/out/ca.crt` u trust store (Windows, Chrome/Edge, Firefox): videti [infra/certs/README.md](infra/certs/README.md).
+3. Lokalna konfiguracija:
+   ```bash
+   cp infra/.env.example infra/.env
+   ```
+4. Pokretanje baza:
+   ```bash
+   docker compose -f infra/docker-compose.yml up -d
+   ```
+5. Backendi, svaki u svom terminalu, iz foldera servisa:
+   ```bash
+   cd bank-backend && ./run-local.sh      # Windows cmd: run-local.cmd
+   ```
+6. Frontendi, iz foldera frontenda:
+   ```bash
+   cd psp-frontend && npm install && npm start
+   ```
+7. Provera:
+   ```bash
+   curl --cacert infra/certs/out/ca.crt https://localhost:<port>/actuator/health
+   ```
+   U Git Bash-u na Windows-u dodaj `--ssl-no-revoke`, jer Schannel inače traži proveru opoziva koju lokalni CA ne podržava. Očekivani odgovor je `{"status":"UP",...}`.
+
+## Pokretanje na dva računara
+
+| Računar 1 | Računar 2 |
+|---|---|
+| parking-frontend, parking-backend, parking-db | psp-frontend, psp-backend, psp-db |
+| bank-backend, bank-db | paypal-service + paypal-db, crypto-service + crypto-db |
+
+1. Na oba računara u `infra/.env` postavi `EXTRA_SANS` na IP adrese oba računara, npr. `EXTRA_SANS=192.168.1.10,192.168.1.11`.
+2. Koristi **isti CA na oba računara**: sertifikate generiše jedan član tima, pa `infra/certs/out/` prenese na drugi računar (ili samo `ca.crt` i `ca.key`, posle čega se skripta pokrene bez `--force`). Na oba računara `ca.crt` treba dodati u trust store.
+3. U `infra/.env` URL-ove komponenti na drugom računaru zameni IP adresom tog računara, npr. na Računaru 1 `PSP_BACKEND_URL=https://192.168.1.11:8444` i `PSP_FRONTEND_URL=https://192.168.1.11:4202`, a na Računaru 2 `PARKING_BACKEND_URL=https://192.168.1.10:8443` i `BANK_BACKEND_URL=https://192.168.1.10:8445`. Ako se frontend otvara preko IP adrese, dopuni i `*_CORS_ALLOWED_ORIGINS`.
+4. Na svakom računaru pokreni samo svoje baze (npr. `docker compose -f infra/docker-compose.yml up -d parking-db bank-db`) i svoje servise. U firewall-u dozvoli dolazne veze na portove servisa.
+
+## Dokumentacija
+
+- [Konvencije projekta](docs/KONVENCIJE.md): verzije, portovi, env varijable, šabloni, rečnik, Flyway, Git
+- [Arhitektura](docs/dizajn/arhitektura/arhitektura.md)
+- [PSP](docs/dizajn/psp/psp.md)
+- [Banka](docs/dizajn/banka/banka.md)
+- [Parking](docs/dizajn/parking/parking.md)
+- [Plugini (PayPal, kripto)](docs/dizajn/plugini/plugini.md)
+- [Sertifikati](infra/certs/README.md)
