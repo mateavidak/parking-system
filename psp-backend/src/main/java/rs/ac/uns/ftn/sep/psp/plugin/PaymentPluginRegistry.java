@@ -2,9 +2,12 @@ package rs.ac.uns.ftn.sep.psp.plugin;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
@@ -25,7 +28,6 @@ import rs.ac.uns.ftn.sep.psp.config.HttpClientConfig;
 public class PaymentPluginRegistry {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentPluginRegistry.class);
-    private static final Duration HEALTH_TIMEOUT = Duration.ofSeconds(3);
     private static final String SELECT_METHODS =
             "SELECT code, name, plugin_type, base_url, active FROM payment_method ORDER BY code";
 
@@ -36,11 +38,11 @@ public class PaymentPluginRegistry {
     private volatile List<RegisteredPaymentMethod> methods = List.of();
 
     public PaymentPluginRegistry(JdbcTemplate jdbcTemplate, RestClient.Builder restClientBuilder,
-            SslBundles sslBundles) {
+            SslBundles sslBundles, @Value("${app.plugins.health-timeout}") Duration healthTimeout) {
         this.jdbcTemplate = jdbcTemplate;
         HttpClientSettings settings = HttpClientSettings
                 .ofSslBundle(sslBundles.getBundle(HttpClientConfig.CLIENT_SSL_BUNDLE))
-                .withTimeouts(HEALTH_TIMEOUT, HEALTH_TIMEOUT);
+                .withTimeouts(healthTimeout, healthTimeout);
         this.healthClient = restClientBuilder
                 .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
                 .build();
@@ -87,6 +89,44 @@ public class PaymentPluginRegistry {
         return methods;
     }
 
+    /**
+     * Finds a globally active payment method by code in the current snapshot. Globally disabled
+     * methods are never returned, so they cannot be used on checkout.
+     */
+    public Optional<RegisteredPaymentMethod> find(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        return methods.stream()
+                .filter(method -> method.active() && method.code().equals(code))
+                .findFirst();
+    }
+
+    /**
+     * Calls {@code GET {baseUrl}/actuator/health} over HTTPS (SSL bundle "client",
+     * timeout {@code app.plugins.health-timeout}).
+     * Returns UP only when the service answers 2xx with {@code {"status":"UP"}}; never throws.
+     */
+    public HealthStatus checkHealth(String baseUrl) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return HealthStatus.DOWN;
+        }
+        String url = stripTrailingSlash(baseUrl.trim()) + "/actuator/health";
+        try {
+            Map<?, ?> body = healthClient.get().uri(url).retrieve().body(Map.class);
+            HealthStatus status = body != null && "UP".equals(body.get("status")) ? HealthStatus.UP : HealthStatus.DOWN;
+            log.info("Health {} -> {}", url, status);
+            return status;
+        } catch (RuntimeException ex) {
+            log.warn("Health {} -> nedostupan ({})", url, rootCauseMessage(ex));
+            return HealthStatus.DOWN;
+        }
+    }
+
+    private static String stripTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
     private static String rootCauseMessage(Throwable ex) {
         Throwable root = ex;
         while (root.getCause() != null) {
@@ -96,12 +136,7 @@ public class PaymentPluginRegistry {
     }
 
     private void checkHealth(RegisteredPaymentMethod method) {
-        String url = method.baseUrl() + "/actuator/health";
-        try {
-            healthClient.get().uri(url).retrieve().toBodilessEntity();
-            log.info("Payment method {} health {} -> UP", method.code(), url);
-        } catch (RuntimeException ex) {
-            log.warn("Payment method {} health {} -> nedostupan ({})", method.code(), url, rootCauseMessage(ex));
-        }
+        HealthStatus status = checkHealth(method.baseUrl());
+        log.info("Payment method {} health -> {}", method.code(), status);
     }
 }

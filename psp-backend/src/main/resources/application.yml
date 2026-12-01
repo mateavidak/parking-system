@@ -1,6 +1,8 @@
 spring:
   application:
     name: psp-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
   ssl:
     bundle:
       pem:
@@ -27,6 +29,9 @@ server:
   ssl:
     bundle: server
     enabled-protocols: TLSv1.2,TLSv1.3
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
 management:
   endpoints:
     web:
@@ -43,3 +48,63 @@ app:
     crypto-service-url: ${CRYPTO_SERVICE_URL:https://localhost:8447}
     parking-frontend-url: ${PARKING_FRONTEND_URL:https://localhost:4201}
     psp-frontend-url: ${PSP_FRONTEND_URL:https://localhost:4202}
+  security:
+    master-key: ${PSP_MASTER_KEY:ZGV2LXBzcC1tYXN0ZXIta2V5LTMyLWJ5dGVzLWxvbmc=}
+    api-key-pepper: ${PSP_API_KEY_PEPPER:dev-api-key-pepper-0123456789abcdef}
+    jwt-secret: ${PSP_JWT_SECRET:ZGV2LXBzcC1qd3Qtc2VjcmV0LWtleS0zMi1ieXRlcyE=}
+    access-token-minutes: 15
+    step-token-minutes: 5
+    max-failed-logins: 5
+    lockout-minutes: 30
+    idle-timeout-minutes: 15
+    password-history-size: 4
+    password-min-length: 12
+    # BCrypt uses only the first 72 bytes, so longer passwords are rejected.
+    password-max-length: 64
+    totp-issuer: "SEP PSP"
+    totp-allowed-drift-steps: 1
+    super-admin:
+      username: ${SUPER_ADMIN_USERNAME:superadmin}
+      email: ${SUPER_ADMIN_EMAIL:superadmin@psp.local}
+      initial-password: ${SUPER_ADMIN_INITIAL_PASSWORD:SuperAdmin#2026}
+  request-auth:
+    timestamp-window-seconds: 300
+    nonce-cleanup-interval: PT10M
+    max-body-bytes: 65536
+  dashboard:
+    merchant-code-prefix: "M-"
+    merchant-code-length: 8
+    merchant-code-alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    default-page-size: 20
+    max-page-size: 100
+  plugins:
+    health-timeout: 3s
+  # Required config fields per payment method code. A REMOTE method that is not listed here
+  # accepts an arbitrary JSON object. Keys containing "key", "secret" or "password" are masked.
+  payment-method-config:
+    masked-key-fragments: key,secret,password
+    max-value-length: 500
+    max-config-length: 4000
+    methods:
+      CARD:
+        required-fields: bankMerchantId,bankHmacKey
+      QR:
+        required-fields: bankMerchantId,bankHmacKey
+      PAYPAL:
+        required-fields: paypalMerchantEmail
+      CRYPTO:
+        required-fields: walletAddress,network
+  dev-data:
+    merchant-code: PARKING
+    merchant-name: "Parking sistem"
+    api-key: dev-parking-api-key-0123456789abcdef
+    shared-secret: dev-parking-shared-secret-0123456789
+    success-url: ${PARKING_FRONTEND_URL:https://localhost:4201}/payment/success
+    failed-url: ${PARKING_FRONTEND_URL:https://localhost:4201}/payment/failed
+    error-url: ${PARKING_FRONTEND_URL:https://localhost:4201}/payment/error
+    webhook-url: ${PARKING_BACKEND_URL:https://localhost:8443}/api/v1/payments/notifications
+    payment-method-code: CARD
+    payment-method-config: '{"bankMerchantId":"BANK-MERCHANT-PARKING","bankHmacKey":"dev-bank-hmac-key-parking-0123456789"}'
+    admin-username: parking-admin
+    admin-email: admin@parking.local
+    admin-password: ParkingAdmin#2026
