@@ -40,6 +40,25 @@ Korisnici, lozinke i sve env varijable su u [docs/KONVENCIJE.md](docs/KONVENCIJE
 
 Spring Boot 4.2.0 i Angular 22.3.0 se ne instaliraju posebno, nego dolaze preko Maven Wrapper-a i `npm install`.
 
+## Poverenje u lokalni CA (jednom po računaru)
+
+Browser veruje HTTPS sertifikatima servisa tek kada je lokalni CA (`infra/certs/out/ca.crt`) među poverljivim sertifikatima Windows-a. Bez toga Chrome odbija pozive ka backendu (`net::ERR_CERT_AUTHORITY_INVALID`), a frontend prikazuje „Server nije dostupan”. Provera sertifikata se nikad ne isključuje.
+
+1. Generisanje sertifikata (postojeći CA se zadržava; novi se pravi samo uz `--force`):
+   ```bash
+   bash infra/certs/generate-certs.sh
+   ```
+2. Dodavanje CA u Trusted Root store trenutnog korisnika (bez administratorskih prava; u prozoru koji Windows prikaže klikni **Yes**):
+   ```bash
+   bash infra/certs/trust-ca-windows.sh
+   ```
+   Ponovno pokretanje ne pravi duplikat („CA je već dodat”). Uklanjanje: `bash infra/certs/untrust-ca-windows.sh`.
+3. Potpuno zatvori Chrome (sve prozore) i ponovo ga otvori.
+
+Svaki računar ima svoj CA, pa se skripta pokreće na svakom računaru i ponovo posle svakog novog CA (`generate-certs.sh --force` ili novi `ca.crt`).
+
+**Provera:** otvori https://localhost:8444/actuator/health u Chrome-u. Stranica mora da se otvori bez upozorenja i da prikaže `"status":"UP"`.
+
 ## Pokretanje (jedan računar)
 
 Sve komande se pokreću iz korena repozitorijuma, u Git Bash-u.
@@ -48,7 +67,7 @@ Sve komande se pokreću iz korena repozitorijuma, u Git Bash-u.
    ```bash
    bash infra/certs/generate-certs.sh
    ```
-2. Dodavanje `infra/certs/out/ca.crt` u trust store (Windows, Chrome/Edge, Firefox): videti [infra/certs/README.md](infra/certs/README.md).
+2. Poverenje u lokalni CA (jednom po računaru): `bash infra/certs/trust-ca-windows.sh`, videti [Poverenje u lokalni CA](#poverenje-u-lokalni-ca-jednom-po-računaru). Firefox: [infra/certs/README.md](infra/certs/README.md).
 3. Lokalna konfiguracija:
    ```bash
    cp infra/.env.example infra/.env
