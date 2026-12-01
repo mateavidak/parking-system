@@ -1,1 +1,526 @@
-/* You can add global styles to this file, and also import other style files */
+/* PSP dashboard – zajednički stilovi (roze tema). Komponente koriste ove klase, pa su njihovi stilovi mali. */
+
+:root {
+  --pink-50: #fff0f6;
+  --pink-100: #ffdeeb;
+  --pink-200: #fcc2d7;
+  --pink-300: #faa2c1;
+  --pink-400: #f783ac;
+  --pink-500: #f06595;
+  --pink-600: #e64980;
+  --pink-700: #d6336c;
+  --pink-800: #c2255c;
+  --pink-900: #a61e4d;
+  --ink: #3b1f2b;
+  --muted: #8a6575;
+  --surface: #ffffff;
+  --border: #f6d3e1;
+  --success: #2f9e44;
+  --success-bg: #ebfbee;
+  --danger: #c92a2a;
+  --danger-bg: #fff5f5;
+  --warning: #b7791f;
+  --warning-bg: #fff9db;
+  --radius: 14px;
+  --shadow: 0 6px 24px rgba(214, 51, 108, 0.1);
+  --font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: linear-gradient(160deg, var(--pink-50) 0%, #fff 55%, var(--pink-50) 100%) fixed;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--pink-900);
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+a {
+  color: var(--pink-700);
+}
+
+code,
+.mono {
+  font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-size: 0.9em;
+  word-break: break-all;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+/* ---------- raspored ---------- */
+
+.center-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.page {
+  max-width: 1150px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+.grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.stack > * + * {
+  margin-top: 0.75rem;
+}
+
+/* ---------- kartice ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+
+.card.narrow {
+  width: 100%;
+  max-width: 460px;
+}
+
+.card.wide {
+  width: 100%;
+  max-width: 640px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  color: var(--pink-800);
+  font-size: 1.1rem;
+  margin-bottom: 1rem;
+}
+
+
+.big-code {
+  font-size: 3.5rem;
+  font-weight: 800;
+  color: var(--pink-400);
+  margin: 0;
+}
+
+/* ---------- forme ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.9rem;
+  flex: 1 1 200px;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--pink-900);
+}
+
+.field .hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.field .error {
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid var(--pink-200);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+textarea {
+  min-height: 110px;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--pink-600);
+  box-shadow: 0 0 0 3px rgba(240, 101, 149, 0.2);
+}
+
+input.ng-invalid.ng-touched,
+textarea.ng-invalid.ng-touched {
+  border-color: var(--danger);
+}
+
+.code-input {
+  font-size: 1.6rem;
+  letter-spacing: 0.5rem;
+  text-align: center;
+  font-family: 'Cascadia Code', Consolas, monospace;
+}
+
+/* ---------- dugmad ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.55rem 1.2rem;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s, transform 0.05s, box-shadow 0.15s;
+  white-space: nowrap;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--pink-500), var(--pink-700));
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(214, 51, 108, 0.3);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--pink-600), var(--pink-800));
+}
+
+.btn-outline {
+  background: #fff;
+  color: var(--pink-800);
+  border-color: var(--pink-300);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--pink-50);
+}
+
+.btn-danger {
+  background: #fff;
+  color: var(--danger);
+  border-color: #ffc9c9;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+.btn-sm {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* ---------- poruke ---------- */
+
+.alert {
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid;
+}
+
+.alert ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.alert-error {
+  background: var(--danger-bg);
+  border-color: #ffc9c9;
+  color: var(--danger);
+}
+
+.alert-success {
+  background: var(--success-bg);
+  border-color: #b2f2bb;
+  color: var(--success);
+}
+
+.alert-warning {
+  background: var(--warning-bg);
+  border-color: #ffe066;
+  color: var(--warning);
+}
+
+.alert-info {
+  background: var(--pink-50);
+  border-color: var(--pink-200);
+  color: var(--pink-900);
+}
+
+/* ---------- oznake ---------- */
+
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--pink-100);
+  color: var(--pink-900);
+}
+
+.badge-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.badge-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge-muted {
+  background: #f1f3f5;
+  color: #868e96;
+}
+
+/* ---------- tabele ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: #fff;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid var(--pink-50);
+  vertical-align: middle;
+}
+
+th {
+  background: var(--pink-50);
+  color: var(--pink-900);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+tbody tr:hover {
+  background: #fff8fb;
+}
+
+td.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+td.actions .btn + .btn {
+  margin-left: 0.4rem;
+}
+
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 1.5rem;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+/* ---------- prekidač ---------- */
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.switch .track {
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #e9d6de;
+  position: relative;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.switch .track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s;
+}
+
+.switch input:checked + .track {
+  background: var(--pink-600);
+}
+
+.switch input:checked + .track::after {
+  transform: translateX(20px);
+}
+
+.switch input:focus-visible + .track {
+  box-shadow: 0 0 0 3px rgba(240, 101, 149, 0.35);
+}
+
+.switch input:disabled + .track {
+  opacity: 0.5;
+}
+
+/* ---------- jednokratni prikaz tajni ---------- */
+
+.secret-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.secret-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  background: var(--pink-50);
+  border: 1px dashed var(--pink-300);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+}
+
+.secret-item .label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 1rem;
+  }
+
+  .card {
+    padding: 1.1rem;
+  }
+
+  .secret-item {
+    grid-template-columns: 1fr;
+  }
+}
