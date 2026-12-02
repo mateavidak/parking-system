@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" th:attr="content='0;url=' + ${returnUrl}">
+  <title>Plaćanje je obrađeno</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" th:href="@{/css/pay.css}">
+</head>
+<body>
+<main class="page">
+  <section class="card">
+    <header class="card-header">
+      <p class="bank">Acquirer banka</p>
+      <h1>Plaćanje je obrađeno</h1>
+    </header>
+    <p class="message">Plaćanje je obrađeno. Preusmeravamo vas…</p>
+    <a th:href="${returnUrl}" class="button" id="continue-link">Nastavi</a>
+  </section>
+</main>
+</body>
+</html>

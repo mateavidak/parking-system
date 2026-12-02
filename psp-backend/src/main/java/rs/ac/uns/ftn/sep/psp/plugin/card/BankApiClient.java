@@ -1,0 +1,128 @@
+package rs.ac.uns.ftn.sep.psp.plugin.card;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.ssl.SslBundles;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import rs.ac.uns.ftn.sep.psp.config.HttpClientConfig;
+import rs.ac.uns.ftn.sep.psp.payment.PaymentProperties;
+import rs.ac.uns.ftn.sep.psp.payment.PaymentProviderException;
+import rs.ac.uns.ftn.sep.psp.security.HmacSigner;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * HTTPS client of the bank API (Z5). Every call carries X-Bank-Merchant-Id, X-Timestamp and
+ * X-Signature = hex(HMAC-SHA256(bankHmacKey, X-Timestamp + "." + P)), P = raw body (POST) or the
+ * path with the query string (GET). Timeout: {@code app.payment.bank-timeout-seconds}.
+ */
+@Component
+class BankApiClient {
+
+    static final String PAYMENT_REQUESTS = "/api/v1/payment-requests";
+
+    private final RestClient restClient;
+    private final HmacSigner hmacSigner;
+    private final JsonMapper jsonMapper;
+    private final Clock clock;
+    private final String bankUrl;
+
+    BankApiClient(RestClient.Builder restClientBuilder, SslBundles sslBundles, HmacSigner hmacSigner,
+            JsonMapper jsonMapper, PaymentProperties properties, Clock clock,
+            @Value("${app.services.bank-backend-url}") String bankUrl) {
+        Duration timeout = Duration.ofSeconds(properties.bankTimeoutSeconds());
+        HttpClientSettings settings = HttpClientSettings
+                .ofSslBundle(sslBundles.getBundle(HttpClientConfig.CLIENT_SSL_BUNDLE))
+                .withTimeouts(timeout, timeout);
+        this.restClient = restClientBuilder
+                .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
+                .build();
+        this.hmacSigner = hmacSigner;
+        this.jsonMapper = jsonMapper;
+        this.clock = clock;
+        this.bankUrl = bankUrl.endsWith("/") ? bankUrl.substring(0, bankUrl.length() - 1) : bankUrl;
+    }
+
+    record CreatedPaymentRequest(String paymentId, String paymentUrl, Instant expiresAt) {
+    }
+
+    record BankStatus(String status, String globalTransactionId, Instant acquirerTimestamp, String maskedPan) {
+    }
+
+    /** Tabela 2: MERCHANT_ID, AMOUNT, CURRENCY, STAN, PSP_TIMESTAMP. */
+    CreatedPaymentRequest createPaymentRequest(BankCardConfig config, BigDecimal amount, String currency,
+            String stan, String pspTimestamp) {
+        ObjectNode body = jsonMapper.createObjectNode();
+        body.put("bankMerchantId", config.bankMerchantId());
+        body.put("type", "CARD");
+        body.put("amount", amount);
+        body.put("currency", currency);
+        body.put("stan", stan);
+        body.put("pspTimestamp", pspTimestamp);
+        String raw = jsonMapper.writeValueAsString(body);
+        String timestamp = timestamp();
+        try {
+            String response = restClient.post()
+                    .uri(URI.create(bankUrl + PAYMENT_REQUESTS))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header("X-Bank-Merchant-Id", config.bankMerchantId())
+                    .header("X-Timestamp", timestamp)
+                    .header("X-Signature", hmacSigner.sign(config.bankHmacKey(), timestamp + "." + raw))
+                    .body(raw)
+                    .retrieve()
+                    .body(String.class);
+            JsonNode node = jsonMapper.readTree(response);
+            String paymentId = BankCardConfig.text(node, "paymentId");
+            String paymentUrl = BankCardConfig.text(node, "paymentUrl");
+            String expiresAt = BankCardConfig.text(node, "expiresAt");
+            if (paymentId == null || paymentUrl == null) {
+                throw new PaymentProviderException("Bank response without paymentId or paymentUrl", null);
+            }
+            return new CreatedPaymentRequest(paymentId, paymentUrl, expiresAt == null ? null : Instant.parse(expiresAt));
+        } catch (PaymentProviderException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new PaymentProviderException("Bank payment request failed: " + ex.getClass().getSimpleName(), ex);
+        }
+    }
+
+    /**
+     * GET status. All query values contain only URL-safe characters (merchant id, 6 digits, ISO-8601
+     * UTC), so the query is sent exactly as it is signed, without re-encoding.
+     */
+    BankStatus status(BankCardConfig config, String stan, String pspTimestamp) {
+        String pathWithQuery = PAYMENT_REQUESTS + "/status?bankMerchantId=" + config.bankMerchantId() + "&stan=" + stan
+                + "&pspTimestamp=" + pspTimestamp;
+        String timestamp = timestamp();
+        try {
+            String response = restClient.get()
+                    .uri(URI.create(bankUrl + pathWithQuery))
+                    .header("X-Bank-Merchant-Id", config.bankMerchantId())
+                    .header("X-Timestamp", timestamp)
+                    .header("X-Signature", hmacSigner.sign(config.bankHmacKey(), timestamp + "." + pathWithQuery))
+                    .retrieve()
+                    .body(String.class);
+            JsonNode node = jsonMapper.readTree(response);
+            String acquirer = BankCardConfig.text(node, "acquirerTimestamp");
+            return new BankStatus(BankCardConfig.text(node, "status"), BankCardConfig.text(node, "globalTransactionId"),
+                    acquirer == null ? null : Instant.parse(acquirer), BankCardConfig.text(node, "maskedPan"));
+        } catch (RuntimeException ex) {
+            throw new PaymentProviderException("Bank status query failed: " + ex.getClass().getSimpleName(), ex);
+        }
+    }
+
+    private String timestamp() {
+        return Long.toString(clock.instant().getEpochSecond());
+    }
+}

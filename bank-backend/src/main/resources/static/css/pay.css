@@ -1,0 +1,183 @@
+/* Stranice banke – iste nijanse, font i radijusi kao psp-frontend dashboard (psp-frontend/src/styles.scss). */
+:root {
+  --pink-50: #fff0f6;
+  --pink-100: #ffdeeb;
+  --pink-200: #fcc2d7;
+  --pink-300: #faa2c1;
+  --pink-400: #f783ac;
+  --pink-500: #f06595;
+  --pink-600: #e64980;
+  --pink-700: #d6336c;
+  --pink-800: #c2255c;
+  --pink-900: #a61e4d;
+  --ink: #3b1f2b;
+  --muted: #8a6575;
+  --surface: #ffffff;
+  --border: #f6d3e1;
+  --danger: #c92a2a;
+  --danger-bg: #fff5f5;
+  --warning: #b7791f;
+  --warning-bg: #fff9db;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 6px 24px rgba(214, 51, 108, 0.1);
+  --font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --control-height: 2.75rem;
+  --error-lines: 2;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: linear-gradient(160deg, var(--pink-50) 0%, #fff 55%, var(--pink-50) 100%) fixed;
+}
+a { color: var(--pink-700); }
+
+/* ---------- raspored ---------- */
+.page { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 2rem 1rem; }
+.card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.75rem;
+}
+.card-header h1 { margin: 0.25rem 0 1.25rem; font-size: 1.5rem; line-height: 1.25; color: var(--pink-900); }
+.bank { margin: 0; color: var(--pink-800); font-weight: 700; letter-spacing: 0.02em; }
+.message { margin: 0 0 1.25rem; }
+
+/* ---------- pregled plaćanja ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--pink-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.summary dt { color: var(--muted); }
+.summary dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.summary .amount { font-size: 1.25rem; color: var(--pink-800); }
+
+.timer {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--pink-50);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.timer strong { color: var(--pink-900); }
+.timer.warning { background: var(--warning-bg); color: var(--warning); }
+.alert {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid #ffc9c9;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- logoi kartica ---------- */
+.brands { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+.brand {
+  display: block;
+  width: 64px;
+  height: 40px;
+  object-fit: contain;
+  padding: 2px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  opacity: 0.45;
+  filter: grayscale(35%);
+  transition: opacity 0.15s, border-color 0.15s, filter 0.15s, box-shadow 0.15s;
+}
+.brand.active {
+  opacity: 1;
+  filter: none;
+  border-color: var(--pink-600);
+  box-shadow: 0 0 0 3px var(--pink-100);
+}
+
+/* ---------- forma ---------- */
+.field { display: flex; flex-direction: column; min-width: 0; margin-bottom: 0.35rem; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+label { font-size: 0.9rem; font-weight: 600; color: var(--pink-900); margin-bottom: 0.3rem; }
+input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  margin: 0;
+  padding: 0 0.85rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input::placeholder { color: #c4a3b1; }
+input:focus { outline: none; border-color: var(--pink-500); box-shadow: 0 0 0 3px var(--pink-100); }
+input.invalid { border-color: var(--danger); }
+input.invalid:focus { box-shadow: 0 0 0 3px #ffe3e3; }
+input:disabled { background: var(--pink-50); color: var(--muted); cursor: not-allowed; }
+
+/* Poruka o grešci uvek zauzima isti prostor, pa njeno pojavljivanje ne pomera raspored. */
+.error {
+  margin: 0.25rem 0 0;
+  min-height: calc(var(--error-lines) * 1.3em);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--danger);
+}
+.field .error[hidden] { display: block !important; visibility: hidden; }
+
+.note { margin: 0.25rem 0 1rem; font-size: 0.85rem; color: var(--muted); }
+
+/* ---------- dugme ---------- */
+button, .button {
+  display: block;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0.7rem 1rem;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
+  background: linear-gradient(135deg, var(--pink-500), var(--pink-700));
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 14px rgba(214, 51, 108, 0.25);
+  cursor: pointer;
+  transition: filter 0.15s, box-shadow 0.15s;
+}
+button:hover:not(:disabled), .button:hover { filter: brightness(1.05); box-shadow: 0 6px 18px rgba(214, 51, 108, 0.32); }
+button:focus-visible, .button:focus-visible { outline: 3px solid var(--pink-200); outline-offset: 2px; }
+button:disabled {
+  background: var(--pink-200);
+  color: #fff;
+  box-shadow: none;
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .page { padding: 1rem 0.75rem; }
+  .card { padding: 1.25rem; }
+  .row { grid-template-columns: 1fr; gap: 0; }
+}

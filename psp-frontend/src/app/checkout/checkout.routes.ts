@@ -1,17 +1,15 @@
-import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
 
-/** Placeholder; prompt B builds the payment page (it changes only src/app/checkout/**). */
-@Component({
-  selector: 'app-checkout-placeholder',
-  template: `
-    <main class="center-page">
-      <section class="card narrow text-center">
-        <h1>Stranica za plaćanje – u izradi</h1>
-      </section>
-    </main>
-  `,
-})
-export class CheckoutPlaceholder {}
-
-export const CHECKOUT_ROUTES: Routes = [{ path: '**', component: CheckoutPlaceholder }];
+/** /pay/error and /pay/:token (the token is bound to CheckoutPage.token via component input binding). */
+export const CHECKOUT_ROUTES: Routes = [
+  {
+    path: 'error',
+    title: 'Greška pri plaćanju',
+    loadComponent: () => import('./checkout-error').then((m) => m.CheckoutError),
+  },
+  {
+    path: ':token',
+    title: 'Plaćanje',
+    loadComponent: () => import('./checkout-page').then((m) => m.CheckoutPage),
+  },
+];

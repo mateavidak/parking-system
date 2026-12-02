@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plaćanje karticom</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" th:href="@{/css/pay.css}">
+</head>
+<body>
+<main class="page">
+  <section class="card">
+    <header class="card-header">
+      <p class="bank">Acquirer banka</p>
+      <h1>Plaćanje karticom</h1>
+    </header>
+
+    <dl class="summary">
+      <dt>Prodavac</dt>
+      <dd th:text="${merchantName}">Prodavac</dd>
+      <dt>Iznos</dt>
+      <dd class="amount"><span th:text="${amount}">0.00</span> <span th:text="${currency}">RSD</span></dd>
+    </dl>
+
+    <p class="timer" id="timer" th:attr="data-seconds-left=${secondsLeft}">
+      Forma ističe za <strong id="timer-value">--:--</strong>
+    </p>
+    <p class="alert" id="expired-message" hidden>
+      Vreme za plaćanje je isteklo. Vratite se na prodavca i pokušajte ponovo.
+      <a th:href="${returnUrl}">Nazad na prodavca</a>
+    </p>
+
+    <div class="brands" aria-label="Prihvaćene kartice">
+      <img th:each="brand : ${brands}" th:src="@{/img/brands/{code}.svg(code=${brand.code})}"
+           th:alt="${brand.name}" th:title="${brand.name}" th:attr="data-brand=${brand.code}"
+           class="brand" width="64" height="40">
+    </div>
+
+    <form id="card-form" method="post" th:action="@{/pay/{id}(id=${paymentId})}" novalidate
+          th:attr="data-brands=${brandsJson},data-cvv-length=${securityCodeLength},data-name-min=${nameMinLength},data-name-max=${nameMaxLength}">
+      <div class="field">
+        <label for="pan">Broj kartice</label>
+        <input id="pan" name="pan" type="text" inputmode="numeric" autocomplete="cc-number"
+               maxlength="23" placeholder="1234 5678 9012 3456" required>
+        <p class="error" id="pan-error" hidden>Broj kartice nije ispravan.</p>
+      </div>
+      <div class="field">
+        <label for="cardHolderName">Ime vlasnika kartice</label>
+        <input id="cardHolderName" name="cardHolderName" type="text" autocomplete="cc-name"
+               th:attr="maxlength=${nameMaxLength}" required>
+        <p class="error" id="name-error" hidden>Unesite ime kako je napisano na kartici (samo slova i razmaci).</p>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="expiry">Važi do (MM/YY)</label>
+          <input id="expiry" name="expiry" type="text" inputmode="numeric" autocomplete="cc-exp"
+                 maxlength="5" placeholder="MM/YY" required>
+          <p class="error" id="expiry-error" hidden>Neispravan ili istekao datum (MM/YY).</p>
+        </div>
+        <div class="field">
+          <label for="securityCode">Sigurnosni kod</label>
+          <input id="securityCode" name="securityCode" type="password" inputmode="numeric" autocomplete="off"
+                 th:attr="maxlength=${securityCodeLength}" required>
+          <p class="error" id="cvv-error" hidden>Kod mora imati tačno 3 cifre.</p>
+        </div>
+      </div>
+      <p class="note">Imate samo jedan pokušaj plaćanja na ovoj formi.</p>
+      <button type="submit" id="pay-button">Plati <span th:text="${amount}">0.00</span> <span th:text="${currency}">RSD</span></button>
+    </form>
+  </section>
+</main>
+<script th:src="@{/js/pay.js}"></script>
+</body>
+</html>

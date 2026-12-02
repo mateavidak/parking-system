@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="sr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title}">Plaćanje</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" th:href="@{/css/pay.css}">
+</head>
+<body>
+<main class="page">
+  <section class="card">
+    <header class="card-header">
+      <p class="bank">Acquirer banka</p>
+      <h1 th:text="${title}">Plaćanje</h1>
+    </header>
+    <p class="message" th:text="${message}">Poruka</p>
+    <a th:if="${returnUrl != null}" th:href="${returnUrl}" class="button">Nazad na prodavca</a>
+  </section>
+</main>
+</body>
+</html>

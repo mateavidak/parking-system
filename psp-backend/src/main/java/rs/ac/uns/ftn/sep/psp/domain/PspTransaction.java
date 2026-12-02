@@ -72,6 +72,9 @@ public class PspTransaction {
     @Column(name = "acquirer_timestamp")
     private Instant acquirerTimestamp;
 
+    @Column(name = "masked_pan", length = 19)
+    private String maskedPan;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -112,6 +115,8 @@ public class PspTransaction {
     public void setGlobalTransactionId(String globalTransactionId) { this.globalTransactionId = globalTransactionId; }
     public Instant getAcquirerTimestamp() { return acquirerTimestamp; }
     public void setAcquirerTimestamp(Instant acquirerTimestamp) { this.acquirerTimestamp = acquirerTimestamp; }
+    public String getMaskedPan() { return maskedPan; }
+    public void setMaskedPan(String maskedPan) { this.maskedPan = maskedPan; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public Long getVersion() { return version; }
