@@ -1,6 +1,10 @@
 spring:
   application:
     name: bank-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  thymeleaf:
+    cache: true
   ssl:
     bundle:
       pem:
@@ -24,9 +28,22 @@ spring:
     locations: classpath:db/migration
 server:
   port: ${BANK_BACKEND_PORT:8445}
+  error:
+    whitelabel:
+      enabled: false
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: strict
+      timeout: 20m
   ssl:
     bundle: server
     enabled-protocols: TLSv1.2,TLSv1.3
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
 management:
   endpoints:
     web:
@@ -43,3 +60,39 @@ app:
     crypto-service-url: ${CRYPTO_SERVICE_URL:https://localhost:8447}
     parking-frontend-url: ${PARKING_FRONTEND_URL:https://localhost:4201}
     psp-frontend-url: ${PSP_FRONTEND_URL:https://localhost:4202}
+  security:
+    master-key: ${BANK_MASTER_KEY:ZGV2LWJhbmstbWFzdGVyLWtleS0zMmJ5dGVzLWxvbmc=}
+    pan-hmac-key: ${BANK_PAN_HMAC_KEY:dev-bank-pan-hmac-key-0123456789}
+    cvv-key: ${BANK_CVV_KEY:dev-bank-cvv-key-0123456789}
+    timestamp-window-seconds: 300
+    max-body-bytes: 16384
+  payment-request:
+    ttl-minutes: 15
+    expiry-poll-ms: 30000
+    callback-retries: 3
+    callback-timeout-seconds: 5
+    payment-id-bytes: 32
+  psp:
+    backend-url: ${PSP_BACKEND_URL:https://localhost:8444}
+    callback-path: /api/v1/plugin-callbacks/CARD
+    bank-return-path: /api/v1/checkout/bank-return
+  # Card form rules (re-validated on the server; the page shows the same rules to the user).
+  card-form:
+    security-code-length: 3
+    holder-name-min-length: 2
+    holder-name-max-length: 150
+  # Accepted card brands. A prefix is a number ("4") or an inclusive range ("51-55").
+  card:
+    brands:
+      - code: VISA
+        name: Visa
+        prefixes: ["4"]
+        lengths: [16]
+      - code: MASTERCARD
+        name: Mastercard
+        prefixes: ["51-55", "2221-2720"]
+        lengths: [16]
+      - code: DINA
+        name: DinaCard
+        prefixes: ["9891"]
+        lengths: [16]

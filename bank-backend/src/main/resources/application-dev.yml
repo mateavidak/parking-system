@@ -1,0 +1,39 @@
+# Loaded only with profile dev (default). Public test card numbers, not real cards.
+app:
+  dev-data:
+    merchant:
+      account-number: "265000000000000001"
+      owner-name: "Parking sistem d.o.o."
+      currency: RSD
+      bank-merchant-id: BANK-MERCHANT-PARKING
+      name: "Parking sistem d.o.o."
+      hmac-key: dev-bank-hmac-key-parking-0123456789
+    customers:
+      - owner-name: "Petar Petrović"
+        account-number: "265000000000000011"
+        currency: RSD
+        balance: 50000.00
+        pan: "4111111111111111"
+        expiry-month: 12
+        expiry-year: 29
+      - owner-name: "Ana Anić"
+        account-number: "265000000000000012"
+        currency: RSD
+        balance: 500.00
+        pan: "5555555555554444"
+        expiry-month: 11
+        expiry-year: 28
+      - owner-name: "Marko Marković"
+        account-number: "265000000000000013"
+        currency: RSD
+        balance: 20000.00
+        pan: "9891234567890122"
+        expiry-month: 6
+        expiry-year: 30
+      - owner-name: "Jovan Jovanović"
+        account-number: "265000000000000014"
+        currency: RSD
+        balance: 30000.00
+        pan: "4012888888881881"
+        expiry-month: 1
+        expiry-year: 25
