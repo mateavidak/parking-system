@@ -108,3 +108,14 @@ app:
     admin-username: parking-admin
     admin-email: admin@parking.local
     admin-password: ParkingAdmin#2026
+  # Payments (prompt B): checkout link, bank calls, merchant webhooks (outbox) and reconciliation.
+  payment:
+    token-ttl-minutes: 15
+    bank-timeout-seconds: 5
+    outbox-poll-ms: 5000
+    outbox-retry-delays: [10s, 30s, 1m, 5m, 15m, 1h]
+    outbox-batch-size: 20
+    outbox-lease-seconds: 60
+    webhook-timeout-seconds: 5
+    reconcile-poll-ms: 60000
+    reconcile-after-minutes: 2

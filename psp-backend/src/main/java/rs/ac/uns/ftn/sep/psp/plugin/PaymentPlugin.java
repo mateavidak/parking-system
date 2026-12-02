@@ -12,7 +12,7 @@ public interface PaymentPlugin {
 
     InitiatePaymentResult initiate(InitiatePaymentCommand command);
 
-    PluginPaymentStatus getStatus(String providerReference);
+    PluginPaymentStatus getStatus(PaymentStatusQuery query);
 
     RefundResult refund(RefundCommand command);
 }
