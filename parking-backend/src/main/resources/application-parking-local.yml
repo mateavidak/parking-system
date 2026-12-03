@@ -1,0 +1,4 @@
+# Development-only credentials match the PSP dev seed, unless explicitly overridden.
+PARKING_PSP_MERCHANT_ID: PARKING
+PARKING_PSP_API_KEY: dev-parking-api-key-0123456789abcdef
+PARKING_PSP_SHARED_SECRET: dev-parking-shared-secret-0123456789
