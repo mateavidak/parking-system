@@ -21,7 +21,8 @@ public class HttpClientConfig {
     @Bean
     @Scope("prototype")
     RestClient.Builder restClientBuilder(RestClientBuilderConfigurer configurer, SslBundles sslBundles) {
-        HttpClientSettings settings = HttpClientSettings.ofSslBundle(sslBundles.getBundle(CLIENT_SSL_BUNDLE));
+        HttpClientSettings settings = HttpClientSettings.ofSslBundle(sslBundles.getBundle(CLIENT_SSL_BUNDLE))
+                .withTimeouts(java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(5));
         return configurer.configure(RestClient.builder())
                 .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings));
     }

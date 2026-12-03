@@ -1,2 +1,1 @@
-<h1>Parking sistem</h1>
-<router-outlet />
+<header class="topbar"><div class="nav-wrap"><a class="brand" routerLink="/pocetna"><span class="brand-icon">P</span> Parkiraj<span>.</span></a>@if(auth.token()){<nav aria-label="Glavna navigacija"><a routerLink="/pocetna" routerLinkActive="current">Početna</a><a routerLink="/vozila" routerLinkActive="current">Vozila</a><a routerLink="/zone" routerLinkActive="current">Zone</a><a routerLink="/sesije" routerLinkActive="current">Aktivne sesije</a><a routerLink="/istorija" routerLinkActive="current">Istorija</a><a class="nav-cta" routerLink="/kupovina">Kupi parking</a><button class="logout" (click)="auth.logout()">Odjava</button></nav>}</div></header><router-outlet />
