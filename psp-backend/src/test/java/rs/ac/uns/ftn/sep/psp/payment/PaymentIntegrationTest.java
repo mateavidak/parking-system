@@ -70,7 +70,8 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
                     BANK_REQUESTS.add(request);
                     if ("POST".equals(request.getMethod())) {
                         String paymentId = "pid-" + UUID.randomUUID();
-                        return json(201, "{\"paymentId\":\"" + paymentId + "\",\"paymentUrl\":\"https://localhost:8445/pay/"
+                        String path = request.getBody().clone().readUtf8().contains("\"type\":\"QR\"") ? "/pay/qr/" : "/pay/";
+                        return json(201, "{\"paymentId\":\"" + paymentId + "\",\"paymentUrl\":\"https://localhost:8445" + path
                                 + paymentId + "\",\"expiresAt\":\""
                                 + Instant.now().plus(15, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS) + "\"}");
                     }
@@ -188,12 +189,18 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
     /** Bank callback signed according to Z5 with the given key. */
     protected MockHttpServletRequestBuilder bankCallback(PayingMerchant merchant, PspTransaction transaction,
             String status, String key) {
+        return bankCallback(merchant, transaction, status, key, transaction.getPaymentMethodCode());
+    }
+
+    protected MockHttpServletRequestBuilder bankCallback(PayingMerchant merchant, PspTransaction transaction,
+            String status, String key, String methodCode) {
         String body = "{\"paymentId\":\"" + transaction.getProviderReference() + "\",\"stan\":\"" + transaction.getStan()
                 + "\",\"pspTimestamp\":\"" + transaction.getPspTimestamp() + "\",\"status\":\"" + status
                 + "\",\"globalTransactionId\":\"" + UUID.randomUUID() + "\",\"acquirerTimestamp\":\""
-                + Instant.now().truncatedTo(ChronoUnit.SECONDS) + "\",\"maskedPan\":\"411111******1111\"}";
+                + Instant.now().truncatedTo(ChronoUnit.SECONDS) + ("CARD".equals(transaction.getPaymentMethodCode())
+                        ? "\",\"maskedPan\":\"411111******1111\"}" : "\"}");
         long ts = Instant.now().getEpochSecond();
-        return MockMvcRequestBuilders.post("/api/v1/plugin-callbacks/CARD")
+        return MockMvcRequestBuilders.post("/api/v1/plugin-callbacks/" + methodCode)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("X-Bank-Merchant-Id", merchant.bankMerchantId())

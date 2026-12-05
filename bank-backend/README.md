@@ -100,7 +100,7 @@ Ovo su javni testni brojevi kartica i dev ključevi, **ne prave kartice**. Sigur
 | Marko Marković | 265000000000000013 (20 000,00) | `9891234567890122` (DinaCard) | 06/30 | `325` | uspešno plaćanje |
 | Jovan Jovanović | 265000000000000014 (30 000,00) | `4012888888881881` (Visa) | 01/25 | `872` | istekla kartica |
 
-Prodavac: račun `265000000000000001` („Parking sistem d.o.o.”), `bankMerchantId` `BANK-MERCHANT-PARKING`, HMAC ključ `dev-bank-hmac-key-parking-0123456789` (u bazi šifrovan).
+Prodavac: račun `265000000000000007` („Parking sistem d.o.o.”), `bankMerchantId` `BANK-MERCHANT-PARKING`, HMAC ključ `dev-bank-hmac-key-parking-0123456789` (u bazi šifrovan).
 
 ### Pomoćna skripta
 
@@ -109,3 +109,17 @@ bash scripts/create-test-payment-request.sh [iznos=240.00] [valuta=RSD]
 ```
 
 Skripta šalje zahtev direktno banci (kao PSP, sa dev ključem) i ispisuje `paymentUrl`, pa se stranica banke može isprobati bez PSP-a.
+
+### IPS QR plaćanje
+
+Potpisani zahtev bankarskom API-ju koristi `type=QR`. Banka čuva iznos u RSD i primenjeni kurs iz tabele `exchange_rate` pri kreiranju zahteva. Vraćeni `paymentUrl` prikazuje kod i rok važenja.
+
+Mobilni API banke koristi HTTP Basic preko HTTPS-a. U profilu `dev` nalog `petar` ima početnih 50.000 RSD, a `ana` 500 RSD. Demo lozinka za oba naloga je `ParkingDemo2026!`.
+
+| Metoda | Putanja | Rezultat |
+|---|---|---|
+| GET | `/mobile/v1/me` | Ime korisnika i valuta računa |
+| POST | `/mobile/v1/qr/preview` | Primalac i iznos u RSD |
+| POST | `/mobile/v1/qr/pay` | Ishod rezervacije i identifikator transakcije |
+
+Oba POST zahteva očekuju JSON polje `payload` sa skeniranim sadržajem. Banka izvodi račun platioca iz prijavljenog korisnika. Ponovljena potvrda istog naloga od istog korisnika vraća prethodni ishod. Konačni ishod dostupan je preko postojećeg bankarskog status API-ja, a banka šalje i potpisan callback na `/api/v1/plugin-callbacks/QR`. Prihvatanje tog callback-a implementira se u PSP celini.

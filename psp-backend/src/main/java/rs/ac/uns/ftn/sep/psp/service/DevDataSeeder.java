@@ -27,7 +27,7 @@ import rs.ac.uns.ftn.sep.psp.security.SecretCipher;
 
 /**
  * Development data (profile dev only, idempotent, Z6): merchant PARKING with its MERCHANT_ADMIN and an
- * active CARD subscription with encrypted config. QR, PAYPAL and CRYPTO are not activated.
+ * active bank payment subscriptions with encrypted configuration.
  */
 @Component
 @Profile("dev")
@@ -80,16 +80,23 @@ public class DevDataSeeder implements ApplicationRunner {
             log.info("Dev merchant admin '{}' created", dev.adminUsername());
         }
 
+        subscribe(merchant, dev.paymentMethodCode());
+        if ("CARD".equals(dev.paymentMethodCode())) {
+            subscribe(merchant, "QR");
+        }
+    }
+
+    private void subscribe(Merchant merchant, String methodCode) {
         if (merchantPaymentMethodRepository
-                .findByMerchantIdAndPaymentMethodCode(merchant.getId(), dev.paymentMethodCode()).isEmpty()) {
-            PaymentMethod method = paymentMethodRepository.findByCode(dev.paymentMethodCode())
+                .findByMerchantIdAndPaymentMethodCode(merchant.getId(), methodCode).isEmpty()) {
+            PaymentMethod method = paymentMethodRepository.findByCode(methodCode)
                     .orElseThrow(() -> new IllegalStateException(
-                            "Payment method " + dev.paymentMethodCode() + " is not registered"));
+                            "Payment method " + methodCode + " is not registered"));
             MerchantPaymentMethod subscription = new MerchantPaymentMethod(merchant.getId(), method);
             subscription.setActive(true);
             subscription.setConfigEncrypted(secretCipher.encrypt(dev.paymentMethodConfig()));
             merchantPaymentMethodRepository.save(subscription);
-            log.info("Dev merchant {} subscribed to {}", dev.merchantCode(), dev.paymentMethodCode());
+            log.info("Dev merchant {} subscribed to {}", dev.merchantCode(), methodCode);
         }
     }
 

@@ -3,20 +3,20 @@ package rs.ac.uns.ftn.sep.psp.plugin.card;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Merchant's CARD config (decrypted): bank MERCHANT_ID and the HMAC key shared with the bank. */
-record BankCardConfig(String bankMerchantId, String bankHmacKey) {
+/** Merchant's bank payment config (decrypted): bank MERCHANT_ID and the HMAC key shared with the bank. */
+record BankPaymentCredentials(String bankMerchantId, String bankHmacKey) {
 
-    static BankCardConfig parse(String json, JsonMapper jsonMapper) {
+    static BankPaymentCredentials parse(String json, JsonMapper jsonMapper) {
         if (json == null || json.isBlank()) {
-            throw new IllegalStateException("CARD config is missing");
+            throw new IllegalStateException("Bank payment config is missing");
         }
         JsonNode node = jsonMapper.readTree(json);
         String merchantId = text(node, "bankMerchantId");
         String key = text(node, "bankHmacKey");
         if (merchantId == null || key == null) {
-            throw new IllegalStateException("CARD config must contain bankMerchantId and bankHmacKey");
+            throw new IllegalStateException("Bank payment config must contain bankMerchantId and bankHmacKey");
         }
-        return new BankCardConfig(merchantId, key);
+        return new BankPaymentCredentials(merchantId, key);
     }
 
     static String text(JsonNode node, String field) {
@@ -26,6 +26,6 @@ record BankCardConfig(String bankMerchantId, String bankHmacKey) {
 
     @Override
     public String toString() {
-        return "BankCardConfig[bankMerchantId=" + bankMerchantId + "]";
+        return "BankPaymentCredentials[bankMerchantId=" + bankMerchantId + "]";
     }
 }

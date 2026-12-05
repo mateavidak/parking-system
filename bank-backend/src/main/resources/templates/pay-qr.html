@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="sr-Latn" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPS QR plaćanje</title>
+  <link rel="stylesheet" href="/css/pay.css">
+  <script defer src="/js/pay-qr.js"></script>
+</head>
+<body>
+  <main th:attr="data-status-url=${statusUrl}">
+    <h1>IPS QR plaćanje</h1>
+    <p>Primalac <strong th:text="${recipient}"></strong></p>
+    <p>Iznos za uplatu <strong th:text="|${amount} RSD|"></strong></p>
+    <p>Važi do <time th:datetime="${expiresAt}" th:text="${expiresAt}"></time></p>
+    <img th:src="${qrImage}" width="300" height="300" alt="IPS QR kod za plaćanje parkinga">
+    <p>Skenirajte kod u mobilnoj aplikaciji banke i potvrdite plaćanje.</p>
+    <p role="status">Čekamo potvrdu banke.</p>
+    <a id="return" th:href="${returnUrl}">Nazad na parking servis</a>
+  </main>
+</body>
+</html>

@@ -22,6 +22,7 @@ import rs.ac.uns.ftn.sep.bank.config.HttpClientConfig;
 import rs.ac.uns.ftn.sep.bank.config.PaymentRequestProperties;
 import rs.ac.uns.ftn.sep.bank.config.PspProperties;
 import rs.ac.uns.ftn.sep.bank.domain.BankMerchant;
+import rs.ac.uns.ftn.sep.bank.domain.PaymentRequestType;
 import rs.ac.uns.ftn.sep.bank.payment.PaymentRequestDtos.PspCallback;
 import rs.ac.uns.ftn.sep.bank.repository.BankMerchantRepository;
 import rs.ac.uns.ftn.sep.bank.security.HmacSigner;
@@ -77,20 +78,24 @@ public class PspCallbackClient {
 
     /** Sends the callback after the current transaction commits (immediately if there is none). */
     public void sendAfterCommit(UUID bankMerchantId, PspCallback callback) {
+        sendAfterCommit(bankMerchantId, PaymentRequestType.CARD, callback);
+    }
+
+    public void sendAfterCommit(UUID bankMerchantId, PaymentRequestType type, PspCallback callback) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    executor.execute(() -> send(bankMerchantId, callback));
+                    executor.execute(() -> send(bankMerchantId, type, callback));
                 }
             });
         } else {
-            executor.execute(() -> send(bankMerchantId, callback));
+            executor.execute(() -> send(bankMerchantId, type, callback));
         }
     }
 
     /** Synchronous send with retries; never throws. */
-    public boolean send(UUID bankMerchantId, PspCallback callback) {
+    private boolean send(UUID bankMerchantId, PaymentRequestType type, PspCallback callback) {
         BankMerchant merchant = merchantRepository.findById(bankMerchantId).orElse(null);
         if (merchant == null) {
             log.error("PSP callback skipped: bank merchant {} not found", bankMerchantId);
@@ -113,7 +118,7 @@ public class PspCallbackClient {
             try {
                 String timestamp = Long.toString(clock.instant().getEpochSecond());
                 restClient.post()
-                        .uri(pspProperties.callbackUrl())
+                        .uri(type == PaymentRequestType.CARD ? pspProperties.callbackUrl() : pspProperties.qrCallbackUrl())
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Bank-Merchant-Id", merchant.getMerchantId())
                         .header("X-Timestamp", timestamp)

@@ -61,11 +61,11 @@ class BankApiClient {
     }
 
     /** Tabela 2: MERCHANT_ID, AMOUNT, CURRENCY, STAN, PSP_TIMESTAMP. */
-    CreatedPaymentRequest createPaymentRequest(BankCardConfig config, BigDecimal amount, String currency,
+    CreatedPaymentRequest createPaymentRequest(BankPaymentCredentials config, String type, BigDecimal amount, String currency,
             String stan, String pspTimestamp) {
         ObjectNode body = jsonMapper.createObjectNode();
         body.put("bankMerchantId", config.bankMerchantId());
-        body.put("type", "CARD");
+        body.put("type", type);
         body.put("amount", amount);
         body.put("currency", currency);
         body.put("stan", stan);
@@ -83,9 +83,9 @@ class BankApiClient {
                     .retrieve()
                     .body(String.class);
             JsonNode node = jsonMapper.readTree(response);
-            String paymentId = BankCardConfig.text(node, "paymentId");
-            String paymentUrl = BankCardConfig.text(node, "paymentUrl");
-            String expiresAt = BankCardConfig.text(node, "expiresAt");
+            String paymentId = BankPaymentCredentials.text(node, "paymentId");
+            String paymentUrl = BankPaymentCredentials.text(node, "paymentUrl");
+            String expiresAt = BankPaymentCredentials.text(node, "expiresAt");
             if (paymentId == null || paymentUrl == null) {
                 throw new PaymentProviderException("Bank response without paymentId or paymentUrl", null);
             }
@@ -101,7 +101,7 @@ class BankApiClient {
      * GET status. All query values contain only URL-safe characters (merchant id, 6 digits, ISO-8601
      * UTC), so the query is sent exactly as it is signed, without re-encoding.
      */
-    BankStatus status(BankCardConfig config, String stan, String pspTimestamp) {
+    BankStatus status(BankPaymentCredentials config, String stan, String pspTimestamp) {
         String pathWithQuery = PAYMENT_REQUESTS + "/status?bankMerchantId=" + config.bankMerchantId() + "&stan=" + stan
                 + "&pspTimestamp=" + pspTimestamp;
         String timestamp = timestamp();
@@ -114,9 +114,9 @@ class BankApiClient {
                     .retrieve()
                     .body(String.class);
             JsonNode node = jsonMapper.readTree(response);
-            String acquirer = BankCardConfig.text(node, "acquirerTimestamp");
-            return new BankStatus(BankCardConfig.text(node, "status"), BankCardConfig.text(node, "globalTransactionId"),
-                    acquirer == null ? null : Instant.parse(acquirer), BankCardConfig.text(node, "maskedPan"));
+            String acquirer = BankPaymentCredentials.text(node, "acquirerTimestamp");
+            return new BankStatus(BankPaymentCredentials.text(node, "status"), BankPaymentCredentials.text(node, "globalTransactionId"),
+                    acquirer == null ? null : Instant.parse(acquirer), BankPaymentCredentials.text(node, "maskedPan"));
         } catch (RuntimeException ex) {
             throw new PaymentProviderException("Bank status query failed: " + ex.getClass().getSimpleName(), ex);
         }

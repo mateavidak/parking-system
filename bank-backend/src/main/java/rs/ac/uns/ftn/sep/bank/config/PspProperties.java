@@ -6,6 +6,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("app.psp")
 public record PspProperties(String backendUrl, String callbackPath, String bankReturnPath) {
 
+    public String qrCallbackUrl() {
+        return stripSlash(backendUrl) + "/api/v1/plugin-callbacks/QR";
+    }
+
     public String callbackUrl() {
         return stripSlash(backendUrl) + callbackPath;
     }

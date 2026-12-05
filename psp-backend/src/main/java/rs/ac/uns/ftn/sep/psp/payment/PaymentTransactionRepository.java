@@ -38,7 +38,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PspTransacti
 
     Optional<PspTransaction> findFirstByProviderReference(String providerReference);
 
-    Optional<PspTransaction> findFirstByStanAndPspTimestamp(String stan, Instant pspTimestamp);
+    Optional<PspTransaction> findByPaymentMethodCodeAndProviderReferenceAndStanAndPspTimestamp(
+            String paymentMethodCode, String providerReference, String stan, Instant pspTimestamp);
 
     @Query("select t.id from PspTransaction t where t.status = :status and t.updatedAt < :before order by t.updatedAt")
     List<UUID> findIdsByStatusUpdatedBefore(@Param("status") PspTransactionStatus status,
