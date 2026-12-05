@@ -9,6 +9,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.core.annotation.Order;
 
 import rs.ac.uns.ftn.sep.bank.config.DevDataProperties;
 import rs.ac.uns.ftn.sep.bank.config.DevDataProperties.Customer;
@@ -30,6 +31,7 @@ import rs.ac.uns.ftn.sep.bank.security.SecretCipher;
  */
 @Component
 @Profile("dev")
+@Order(0)
 public class DevDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DevDataSeeder.class);
@@ -65,10 +67,11 @@ public class DevDataSeeder implements ApplicationRunner {
             return;
         }
         DevDataProperties.Merchant m = dev.merchant();
-        Account merchantAccount = accountRepository.findByAccountNumber(m.accountNumber())
-                .orElseGet(() -> createAccount(m.accountNumber(), m.ownerName(), AccountOwnerType.MERCHANT,
-                        m.currency(), BigDecimal.ZERO));
-        if (merchantRepository.findByMerchantId(m.bankMerchantId()).isEmpty()) {
+        var existingMerchant = merchantRepository.findByMerchantId(m.bankMerchantId());
+        if (existingMerchant.isEmpty()) {
+            Account merchantAccount = accountRepository.findByAccountNumber(m.accountNumber())
+                    .orElseGet(() -> createAccount(m.accountNumber(), m.ownerName(), AccountOwnerType.MERCHANT,
+                            m.currency(), BigDecimal.ZERO));
             BankMerchant merchant = new BankMerchant();
             merchant.setMerchantId(m.bankMerchantId());
             merchant.setName(m.name());
@@ -80,6 +83,12 @@ public class DevDataSeeder implements ApplicationRunner {
             auditService.success(SYSTEM, AuditActions.DEV_DATA_SEED, AuditActions.ENTITY_BANK_MERCHANT,
                     merchant.getId(), "bankMerchantId=" + m.bankMerchantId());
         }
+        // Correct the old demo account's IPS check digits while preserving its ID.
+        existingMerchant.flatMap(merchant -> accountRepository.findById(merchant.getAccountId()))
+                .filter(account -> "BANK-MERCHANT-PARKING".equals(m.bankMerchantId())
+                        && "265000000000000007".equals(m.accountNumber())
+                        && "265000000000000001".equals(account.getAccountNumber()))
+                .ifPresent(account -> account.setAccountNumber(m.accountNumber()));
         for (Customer customer : dev.customers()) {
             seedCustomer(customer);
         }

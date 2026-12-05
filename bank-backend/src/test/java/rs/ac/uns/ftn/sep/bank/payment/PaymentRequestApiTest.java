@@ -72,8 +72,9 @@ class PaymentRequestApiTest extends BankIntegrationTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(signedPost(PATH, requestBody("10.00", "RSD", "12345", nowIso()), HMAC_KEY, now()))
                 .andExpect(status().isBadRequest());
-        String qr = requestBody("10.00", "RSD", randomStan(), nowIso()).replace("\"CARD\"", "\"QR\"");
-        mvc.perform(signedPost(PATH, qr, HMAC_KEY, now())).andExpect(status().isBadRequest());
+        String unknownType = requestBody("10.00", "RSD", randomStan(), nowIso())
+                .replace("\"CARD\"", "\"UNKNOWN\"");
+        mvc.perform(signedPost(PATH, unknownType, HMAC_KEY, now())).andExpect(status().isBadRequest());
     }
 
     @Test

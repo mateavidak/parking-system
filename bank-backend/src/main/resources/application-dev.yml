@@ -2,7 +2,7 @@
 app:
   dev-data:
     merchant:
-      account-number: "265000000000000001"
+      account-number: "265000000000000007"
       owner-name: "Parking sistem d.o.o."
       currency: RSD
       bank-merchant-id: BANK-MERCHANT-PARKING
