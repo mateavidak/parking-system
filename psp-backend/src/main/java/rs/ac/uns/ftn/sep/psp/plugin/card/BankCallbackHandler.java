@@ -3,10 +3,8 @@ package rs.ac.uns.ftn.sep.psp.plugin.card;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.util.Optional;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.stereotype.Component;
 
 import rs.ac.uns.ftn.sep.psp.api.ApiException;
 import rs.ac.uns.ftn.sep.psp.callback.PluginCallbackHandler;
@@ -24,16 +22,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Bank callback (step 6, Z5): the transaction is found by (stan, pspTimestamp), paymentId must equal
- * its provider_reference, and X-Bank-Merchant-Id and the signature are checked with the CARD config
- * of that merchant. Any mismatch -> 401 + audit FAILURE. A final transaction is not changed again.
+ * Authenticates bank callbacks using the merchant's credentials for the selected payment method.
  */
-@Component
-class BankCallbackHandler implements PluginCallbackHandler {
+final class BankCallbackHandler implements PluginCallbackHandler {
 
     private static final String ACTOR = "bank";
     private static final String UNAUTHORIZED = "Neuspešna autentifikacija zahteva";
 
+    private final String code;
     private final PaymentTransactionRepository repository;
     private final MerchantMethodConfigs configs;
     private final StatusApplier statusApplier;
@@ -43,9 +39,10 @@ class BankCallbackHandler implements PluginCallbackHandler {
     private final RequestAuthProperties authProperties;
     private final Clock clock;
 
-    BankCallbackHandler(PaymentTransactionRepository repository, MerchantMethodConfigs configs,
+    BankCallbackHandler(String code, PaymentTransactionRepository repository, MerchantMethodConfigs configs,
             StatusApplier statusApplier, HmacSigner hmacSigner, AuditService auditService, JsonMapper jsonMapper,
             RequestAuthProperties authProperties, Clock clock) {
+        this.code = code;
         this.repository = repository;
         this.configs = configs;
         this.statusApplier = statusApplier;
@@ -58,7 +55,7 @@ class BankCallbackHandler implements PluginCallbackHandler {
 
     @Override
     public String code() {
-        return BankCardPlugin.CODE;
+        return code;
     }
 
     @Override
@@ -69,23 +66,19 @@ class BankCallbackHandler implements PluginCallbackHandler {
         } catch (RuntimeException ex) {
             throw reject(null, "unreadable body");
         }
-        String paymentId = BankCardConfig.text(body, "paymentId");
-        String stan = BankCardConfig.text(body, "stan");
-        Instant pspTimestamp = parseInstant(BankCardConfig.text(body, "pspTimestamp"));
+        String paymentId = BankPaymentCredentials.text(body, "paymentId");
+        String stan = BankPaymentCredentials.text(body, "stan");
+        Instant pspTimestamp = parseInstant(BankPaymentCredentials.text(body, "pspTimestamp"));
         if (paymentId == null || stan == null || pspTimestamp == null) {
             throw reject(null, "missing paymentId, stan or pspTimestamp");
         }
-        Optional<PspTransaction> found = repository.findFirstByStanAndPspTimestamp(stan, pspTimestamp);
-        if (found.isEmpty() || !BankCardPlugin.CODE.equals(found.get().getPaymentMethodCode())
-                || !paymentId.equals(found.get().getProviderReference())) {
-            throw reject(found.orElse(null), "unknown transaction or paymentId mismatch");
-        }
-        PspTransaction transaction = found.get();
-        BankCardConfig config;
+        PspTransaction transaction = repository.findByPaymentMethodCodeAndProviderReferenceAndStanAndPspTimestamp(
+                code, paymentId, stan, pspTimestamp).orElseThrow(() -> reject(null, "unknown bank transaction"));
+        BankPaymentCredentials config;
         try {
-            config = BankCardConfig.parse(configs.decrypt(transaction.getMerchantId(), BankCardPlugin.CODE), jsonMapper);
+            config = BankPaymentCredentials.parse(configs.decrypt(transaction.getMerchantId(), code), jsonMapper);
         } catch (RuntimeException ex) {
-            throw reject(transaction, "CARD config unavailable");
+            throw reject(transaction, code + " config unavailable");
         }
         String merchantHeader = headers.getFirst("X-Bank-Merchant-Id");
         String timestamp = headers.getFirst("X-Timestamp");
@@ -99,17 +92,17 @@ class BankCallbackHandler implements PluginCallbackHandler {
         if (!hmacSigner.verify(config.bankHmacKey(), timestamp.trim() + "." + rawBody, signature)) {
             throw reject(transaction, "invalid signature");
         }
-        String bankStatus = BankCardConfig.text(body, "status");
+        String bankStatus = BankPaymentCredentials.text(body, "status");
         PspTransactionStatus status = BankStatusMapper.toPsp(bankStatus);
         if (status == null || !PaymentStatuses.isFinal(status)) {
             throw ApiException.badRequest("Nepoznat status plaćanja");
         }
         StatusApplier.Result result = statusApplier.apply(transaction.getId(), new StatusApplier.StatusUpdate(status,
-                BankCardConfig.text(body, "globalTransactionId"),
-                parseInstant(BankCardConfig.text(body, "acquirerTimestamp")),
-                BankCardConfig.text(body, "maskedPan")), ACTOR, "bank callback");
+                BankPaymentCredentials.text(body, "globalTransactionId"),
+                parseInstant(BankPaymentCredentials.text(body, "acquirerTimestamp")),
+                "CARD".equals(code) ? BankPaymentCredentials.text(body, "maskedPan") : null), ACTOR, "bank callback");
         auditService.success(ACTOR, PaymentAuditActions.PLUGIN_CALLBACK, PaymentAuditActions.ENTITY_TRANSACTION,
-                transaction.getId(), "CARD bank status=" + bankStatus + (result.changed() ? "" : " (already final, ignored)"));
+                transaction.getId(), code + " bank status=" + bankStatus + (result.changed() ? "" : " (already final, ignored)"));
     }
 
     private boolean timestampInWindow(String timestamp) {
@@ -126,7 +119,7 @@ class BankCallbackHandler implements PluginCallbackHandler {
 
     private ApiException reject(PspTransaction transaction, String reason) {
         auditService.failure(ACTOR, PaymentAuditActions.PLUGIN_CALLBACK, PaymentAuditActions.ENTITY_TRANSACTION,
-                transaction == null ? null : transaction.getId(), "CARD callback rejected: " + reason);
+                transaction == null ? null : transaction.getId(), code + " callback rejected: " + reason);
         return ApiException.unauthorized(UNAUTHORIZED);
     }
 

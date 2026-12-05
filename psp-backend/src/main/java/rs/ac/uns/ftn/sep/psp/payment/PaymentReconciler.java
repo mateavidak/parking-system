@@ -26,7 +26,8 @@ import rs.ac.uns.ftn.sep.psp.plugin.PluginPaymentStatus;
  * <li>PENDING older than {@code reconcile-after-minutes} -> status query to the provider (plugin) and
  * StatusApplier. For PENDING, expires_at is the deadline of the provider form, so a PENDING
  * transaction becomes EXPIRED only when the provider reports EXPIRED, or when that deadline passed more
- * than {@code reconcile-after-minutes} ago and the query still returns no final outcome.</li>
+ * than {@code reconcile-after-minutes} ago and the query still returns no final outcome.
+ * QR requires a final result from the bank even after the deadline.</li>
  * </ul>
  */
 @Component
@@ -108,7 +109,8 @@ public class PaymentReconciler {
                     status.occurredAt(), status.maskedPan()), ACTOR, "status query");
             return;
         }
-        if (transaction.getExpiresAt().plus(after()).isBefore(clock.instant())) {
+        if (!"QR".equals(transaction.getPaymentMethodCode())
+                && transaction.getExpiresAt().plus(after()).isBefore(clock.instant())) {
             statusApplier.apply(transactionId, StatusApplier.StatusUpdate.of(PspTransactionStatus.EXPIRED), ACTOR,
                     "reconciler: provider deadline passed without a final outcome");
         }

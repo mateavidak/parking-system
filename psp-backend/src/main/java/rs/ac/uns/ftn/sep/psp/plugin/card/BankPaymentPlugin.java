@@ -4,8 +4,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-import org.springframework.stereotype.Component;
-
 import rs.ac.uns.ftn.sep.psp.domain.PspTransactionStatus;
 import rs.ac.uns.ftn.sep.psp.plugin.InitiatePaymentCommand;
 import rs.ac.uns.ftn.sep.psp.plugin.InitiatePaymentResult;
@@ -16,21 +14,19 @@ import rs.ac.uns.ftn.sep.psp.plugin.RefundCommand;
 import rs.ac.uns.ftn.sep.psp.plugin.RefundResult;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * CARD: payment with a card on the page of the acquirer bank (steps 2-6, Z5). The PSP never sees
- * the card number or the security code; it only gets the masked PAN from the bank.
- */
-@Component
-public class BankCardPlugin implements PaymentPlugin {
+/** Bank-hosted checkout and status queries for CARD and QR. */
+final class BankPaymentPlugin implements PaymentPlugin {
 
-    public static final String CODE = "CARD";
+    private final String code;
 
     private final BankApiClient bankApiClient;
     private final StanGenerator stanGenerator;
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
-    BankCardPlugin(BankApiClient bankApiClient, StanGenerator stanGenerator, JsonMapper jsonMapper, Clock clock) {
+    BankPaymentPlugin(String code, BankApiClient bankApiClient, StanGenerator stanGenerator,
+            JsonMapper jsonMapper, Clock clock) {
+        this.code = code;
         this.bankApiClient = bankApiClient;
         this.stanGenerator = stanGenerator;
         this.jsonMapper = jsonMapper;
@@ -39,15 +35,15 @@ public class BankCardPlugin implements PaymentPlugin {
 
     @Override
     public String code() {
-        return CODE;
+        return code;
     }
 
     @Override
     public InitiatePaymentResult initiate(InitiatePaymentCommand command) {
-        BankCardConfig config = BankCardConfig.parse(command.merchantMethodConfig(), jsonMapper);
+        BankPaymentCredentials config = BankPaymentCredentials.parse(command.merchantMethodConfig(), jsonMapper);
         String stan = stanGenerator.next();
         Instant pspTimestamp = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-        BankApiClient.CreatedPaymentRequest created = bankApiClient.createPaymentRequest(config, command.amount(),
+        BankApiClient.CreatedPaymentRequest created = bankApiClient.createPaymentRequest(config, code, command.amount(),
                 command.currency(), stan, pspTimestamp.toString());
         return new InitiatePaymentResult(created.paymentId(), created.paymentUrl(), created.expiresAt(), stan,
                 pspTimestamp);
@@ -55,7 +51,7 @@ public class BankCardPlugin implements PaymentPlugin {
 
     @Override
     public PluginPaymentStatus getStatus(PaymentStatusQuery query) {
-        BankCardConfig config = BankCardConfig.parse(query.merchantMethodConfig(), jsonMapper);
+        BankPaymentCredentials config = BankPaymentCredentials.parse(query.merchantMethodConfig(), jsonMapper);
         BankApiClient.BankStatus status = bankApiClient.status(config, query.stan(), query.pspTimestamp().toString());
         PspTransactionStatus mapped = BankStatusMapper.toPsp(status.status());
         return new PluginPaymentStatus(query.providerReference(), mapped == null ? null : mapped.name(),
