@@ -25,6 +25,28 @@ class QrPaymentTest extends BankIntegrationTest {
     private QrPaymentRepository qrPayments;
 
     @Test
+    void cancellationFinalizesQrWithoutReservingFunds() throws Exception {
+        String stan = randomStan();
+        String timestamp = nowIso();
+        String body = requestBody("60.00", "RSD", stan, timestamp).replace("\"CARD\"", "\"QR\"");
+        var response = mvc.perform(signedPost(PATH, body, HMAC_KEY, Instant.parse(timestamp).getEpochSecond()))
+                .andExpect(status().isCreated()).andReturn();
+        String id = json.readTree(response.getResponse().getContentAsString()).path("paymentId").asText();
+        var request = paymentRequestRepository.findByPaymentId(id).orElseThrow();
+        var qr = qrPayments.findByPaymentRequestId(request.getId()).orElseThrow();
+        String scan = json.writeValueAsString(Map.of("payload", qr.getPayload()));
+
+        mvc.perform(post("/mobile/v1/qr/cancel").with(httpBasic("petar", PASSWORD))
+                .contentType("application/json").content(scan))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DECLINED"));
+        mvc.perform(post(PAY).with(httpBasic("petar", PASSWORD)).contentType("application/json").content(scan))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DECLINED"));
+        var transaction = transactionRepository.findByPaymentRequestId(request.getId()).orElseThrow();
+        assertThat(transaction.getDeclineReason()).isEqualTo("CUSTOMER_CANCELLED");
+        assertThat(transaction.getDebitAmount()).isNull();
+    }
+
+    @Test
     void qrUsesFixedRsdAmountAndCanOnlyReserveFundsOnce() throws Exception {
         String stan = randomStan();
         String timestamp = nowIso();

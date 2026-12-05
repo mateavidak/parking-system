@@ -35,6 +35,11 @@ public class MobilePaymentController {
         return payments.pay(principal.getName(), scan.payload());
     }
 
+    @PostMapping("/qr/cancel")
+    public QrPaymentService.Receipt cancel(Principal principal, @RequestBody Scan scan) {
+        return payments.cancel(principal.getName(), scan.payload());
+    }
+
     public record Scan(String payload) {
     }
 

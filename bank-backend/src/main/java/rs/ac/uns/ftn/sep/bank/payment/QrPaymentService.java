@@ -76,6 +76,15 @@ public class QrPaymentService {
 
     @Transactional
     public Receipt pay(String username, String payload) {
+        return complete(username, payload, false);
+    }
+
+    @Transactional
+    public Receipt cancel(String username, String payload) {
+        return complete(username, payload, true);
+    }
+
+    private Receipt complete(String username, String payload, boolean cancelled) {
         Account payer = payer(username);
         QrPayment qr = findQr(payload);
         PaymentRequest request = requests.findByIdForUpdate(qr.getPaymentRequestId()).orElseThrow();
@@ -87,9 +96,6 @@ public class QrPaymentService {
         }
         requireAvailable(request);
         var merchant = merchants.findById(request.getBankMerchantId()).orElseThrow();
-        var debit = converter.conversion(qr.getAmountRsd(), "RSD", payer.getCurrency());
-        boolean reserved = debit.amount().signum() > 0 && accounts.reserve(payer.getId(), debit.amount()) == 1;
-
         BankTransaction transaction = new BankTransaction();
         transaction.setGlobalTransactionId(UUID.randomUUID());
         transaction.setPaymentRequestId(request.getId());
@@ -97,17 +103,23 @@ public class QrPaymentService {
         transaction.setPayeeAccountId(merchant.getAccountId());
         transaction.setAmount(request.getAmount());
         transaction.setCurrency(request.getCurrency());
-        transaction.setDebitAmount(debit.amount());
-        transaction.setDebitCurrency(payer.getCurrency());
-        transaction.setExchangeRate(debit.rate());
         transaction.setAcquirerTimestamp(clock.instant());
+        boolean reserved = false;
+        if (!cancelled) {
+            var debit = converter.conversion(qr.getAmountRsd(), "RSD", payer.getCurrency());
+            transaction.setDebitAmount(debit.amount());
+            transaction.setDebitCurrency(payer.getCurrency());
+            transaction.setExchangeRate(debit.rate());
+            reserved = debit.amount().signum() > 0 && accounts.reserve(payer.getId(), debit.amount()) == 1;
+        }
         transaction.setStatus(reserved ? BankTransactionStatus.RESERVED : BankTransactionStatus.DECLINED);
         if (reserved) {
             qr.setStatus(QrPaymentStatus.PAID);
             qr.setPaidByAccountId(payer.getId());
         } else {
             qr.setStatus(QrPaymentStatus.DECLINED);
-            transaction.setDeclineReason(DeclineReason.INSUFFICIENT_FUNDS.name());
+            transaction.setDeclineReason((cancelled ? DeclineReason.CUSTOMER_CANCELLED
+                    : DeclineReason.INSUFFICIENT_FUNDS).name());
         }
         request.setAttemptUsed(true);
         request.setStatus(PaymentRequestStatus.COMPLETED);
