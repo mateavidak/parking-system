@@ -42,6 +42,8 @@ import rs.ac.uns.ftn.sep.bank.service.CurrencyConverter;
 public class PaymentRequestService {
 
     private static final Pattern STAN = Pattern.compile("^\\d{6}$");
+
+    private static final Pattern CURRENCY_FORMAT = Pattern.compile("^[A-Z]{3}$");
     private static final int MAX_AMOUNT_SCALE = 2;
     private static final int MAX_AMOUNT_PRECISION = 19;
 
@@ -92,8 +94,13 @@ public class PaymentRequestService {
         }
         BigDecimal amount = validAmount(merchant, body.amount());
         String currency = body.currency();
-        if (currency == null || !currencyConverter.isSupported(currency)) {
-            throw reject(merchant, null, "unsupported currency", ApiException.badRequest("Nepodržana valuta"));
+        if (currency == null || !CURRENCY_FORMAT.matcher(currency).matches()) {
+            throw reject(merchant, null, "invalid currency", ApiException.badRequest("Nepodržana valuta"));
+        }
+        if (!currencyConverter.isSupported(currency)) {
+            // Well-formed ISO code without an exchange rate: 422 with a code the PSP can show to the customer.
+            throw reject(merchant, null, "unsupported currency " + currency,
+                    ApiException.unprocessable(ApiException.UNSUPPORTED_CURRENCY, "Nepodržana valuta"));
         }
         if (body.stan() == null || !STAN.matcher(body.stan()).matches()) {
             throw reject(merchant, null, "invalid STAN", ApiException.badRequest("STAN mora imati tačno 6 cifara"));
