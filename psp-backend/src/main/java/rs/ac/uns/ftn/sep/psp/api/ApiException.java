@@ -1,6 +1,9 @@
 package rs.ac.uns.ftn.sep.psp.api;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 
@@ -12,6 +15,8 @@ public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
     private final List<String> errors;
+    /** Additional ProblemDetail properties (e.g. affectedMerchants); empty for most errors. */
+    private final Map<String, Object> properties = new LinkedHashMap<>();
 
     public ApiException(HttpStatus status, String detail) {
         this(status, detail, List.of());
@@ -57,5 +62,15 @@ public class ApiException extends RuntimeException {
 
     public List<String> getErrors() {
         return errors;
+    }
+
+    /** Adds a property that is copied into the ProblemDetail of the response. */
+    public ApiException withProperty(String name, Object value) {
+        properties.put(name, value);
+        return this;
+    }
+
+    public Map<String, Object> getProperties() {
+        return Collections.unmodifiableMap(properties);
     }
 }

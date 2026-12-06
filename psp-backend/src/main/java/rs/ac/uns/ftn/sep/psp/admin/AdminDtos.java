@@ -75,6 +75,10 @@ public final class AdminDtos {
             String baseUrl) {
     }
 
+    /** Merchant that would be left without an active payment method (409 on global deactivation). */
+    public record AffectedMerchant(String merchantCode, String name) {
+    }
+
     public record PaymentMethodStatusRequest(@NotNull(message = "Status aktivnosti je obavezan") Boolean active) {
     }
 
