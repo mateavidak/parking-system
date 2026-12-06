@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -6,6 +7,12 @@ import { PaymentMethodView } from '../models';
 import { AdminApi } from '../services/admin-api';
 import { ErrorAlert } from '../shared/error-alert';
 import { httpsUrlValidator } from '../shared/validators';
+
+/** One entry of "affectedMerchants" in the 409 answer to a global deactivation. */
+export interface AffectedMerchant {
+  merchantCode: string;
+  name: string;
+}
 
 @Component({
   selector: 'app-admin-payment-methods',
@@ -18,6 +25,16 @@ import { httpsUrlValidator } from '../shared/validators';
       </div>
       <p class="muted">Isključen način plaćanja se ne prikazuje kupcima.</p>
       <app-error-alert [messages]="errors()" />
+      @if (affected().length) {
+        <div class="alert alert-error" id="affected-merchants">
+          Klijenti bez drugog aktivnog načina plaćanja:
+          <ul>
+            @for (m of affected(); track m.merchantCode) {
+              <li><code>{{ m.merchantCode }}</code> – {{ m.name }}</li>
+            }
+          </ul>
+        </div>
+      }
       @if (notice()) {
         <div class="alert alert-success">{{ notice() }}</div>
       }
@@ -114,6 +131,7 @@ export class AdminPaymentMethods implements OnInit {
   protected readonly errors = signal<string[]>([]);
   protected readonly createErrors = signal<string[]>([]);
   protected readonly notice = signal('');
+  protected readonly affected = signal<AffectedMerchant[]>([]);
   protected readonly editing = signal<string | null>(null);
   protected readonly createForm = this.fb.group({
     code: ['', [Validators.required, Validators.pattern(/^[A-Z][A-Z0-9_]{1,29}$/)]],
@@ -140,8 +158,11 @@ export class AdminPaymentMethods implements OnInit {
     const input = event.target as HTMLInputElement;
     const active = input.checked;
     input.checked = method.active;
-    this.run(this.api.changePaymentMethodStatus(method.code, active), this.errors, () =>
-      this.notice.set(`${method.name} je ${active ? 'uključen' : 'isključen'}.`),
+    this.run(
+      this.api.changePaymentMethodStatus(method.code, active),
+      this.errors,
+      () => this.notice.set(`${method.name} je ${active ? 'uključen' : 'isključen'}.`),
+      (error) => this.affected.set(affectedMerchants(error)),
     );
   }
 
@@ -194,10 +215,12 @@ export class AdminPaymentMethods implements OnInit {
     request: Observable<T>,
     errors: ReturnType<typeof signal<string[]>>,
     onSuccess: (value: T) => void,
+    onError?: (error: unknown) => void,
   ): void {
     this.busy.set(true);
     this.errors.set([]);
     this.createErrors.set([]);
+    this.affected.set([]);
     this.notice.set('');
     request.subscribe({
       next: (value) => {
@@ -208,7 +231,16 @@ export class AdminPaymentMethods implements OnInit {
       error: (error) => {
         this.busy.set(false);
         errors.set(problemMessages(error));
+        onError?.(error);
       },
     });
   }
+}
+
+function affectedMerchants(error: unknown): AffectedMerchant[] {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return [];
+  }
+  const list = (error.error as { affectedMerchants?: AffectedMerchant[] } | null)?.affectedMerchants;
+  return Array.isArray(list) ? list : [];
 }
