@@ -83,6 +83,49 @@ describe('CheckoutPage', () => {
     expect(element.querySelector<HTMLButtonElement>('#continue')?.disabled).toBe(false);
   });
 
+  it('shows the server message for 422 and lets the customer choose again', () => {
+    vi.spyOn(api, 'get').mockReturnValue(of({ ...VIEW, methods: [VIEW.methods[0]] }));
+    vi.spyOn(api, 'selectMethod').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { detail: 'Plaćanje karticom nije podržano za valutu GBP.' },
+          }),
+      ),
+    );
+    const fixture = TestBed.createComponent(CheckoutPage);
+    fixture.componentRef.setInput('token', 'test-token');
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('#continue')!.click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('#error')?.textContent).toContain(
+      'Plaćanje karticom nije podržano za valutu GBP.',
+    );
+    expect(element.querySelector<HTMLButtonElement>('#continue')?.disabled).toBe(false);
+  });
+
+  it('shows the 502 message when the bank rejects the request', () => {
+    vi.spyOn(api, 'get').mockReturnValue(of({ ...VIEW, methods: [VIEW.methods[0]] }));
+    vi.spyOn(api, 'selectMethod').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 502 })),
+    );
+    const fixture = TestBed.createComponent(CheckoutPage);
+    fixture.componentRef.setInput('token', 'test-token');
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('#continue')!.click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('#error')?.textContent).toContain('Banka je odbila zahtev za plaćanje.');
+  });
+
   it('shows an expired message when the timer runs out', () => {
     vi.spyOn(api, 'get').mockReturnValue(
       of({ ...VIEW, expiresAt: new Date(Date.now() - 1000).toISOString() }),

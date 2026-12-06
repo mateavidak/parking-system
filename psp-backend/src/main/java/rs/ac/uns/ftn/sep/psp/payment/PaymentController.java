@@ -38,4 +38,11 @@ public class PaymentController {
             @PathVariable String merchantOrderId) {
         return service.status(merchant, merchantOrderId);
     }
+
+    /** Spec 6b: status by the bank's GLOBAL_TRANSACTION_ID, same response as by merchantOrderId. */
+    @GetMapping("/by-global-transaction/{globalTransactionId}/status")
+    PaymentStatusResponse statusByGlobalTransactionId(@AuthenticationPrincipal MerchantPrincipal merchant,
+            @PathVariable String globalTransactionId) {
+        return service.statusByGlobalTransactionId(merchant, globalTransactionId);
+    }
 }

@@ -31,6 +31,7 @@ import rs.ac.uns.ftn.sep.psp.domain.PspTransactionStatus;
 import rs.ac.uns.ftn.sep.psp.payment.MerchantMethodConfigs;
 import rs.ac.uns.ftn.sep.psp.payment.PaymentAuditActions;
 import rs.ac.uns.ftn.sep.psp.payment.PaymentPlugins;
+import rs.ac.uns.ftn.sep.psp.payment.PaymentProviderException;
 import rs.ac.uns.ftn.sep.psp.payment.PaymentReconciler;
 import rs.ac.uns.ftn.sep.psp.payment.PaymentStatuses;
 import rs.ac.uns.ftn.sep.psp.payment.PaymentTokens;
@@ -55,6 +56,7 @@ public class CheckoutService {
     private static final Pattern METHOD_CODE = Pattern.compile("^[A-Z0-9_]{1,30}$");
     private static final String CUSTOMER = "customer";
     static final String NOT_AVAILABLE = "Banka trenutno nije dostupna, pokušajte ponovo";
+    static final String REJECTED_BY_BANK = "Banka je odbila zahtev za plaćanje.";
 
     private final PaymentTransactionRepository repository;
     private final MerchantRepository merchantRepository;
@@ -151,10 +153,11 @@ public class CheckoutService {
                     transaction.getCurrency(), configs.decrypt(transaction.getMerchantId(), methodCode),
                     pspBackendUrl + "/api/v1/plugin-callbacks/" + methodCode, transaction.getExpiresAt()));
         } catch (RuntimeException ex) {
-            // The transaction stays CREATED: the customer can choose again (a new attempt gets a new STAN).
+            // The transaction stays CREATED (rollback): the customer can choose again or another method
+            // (a new attempt gets a new STAN). The message goes to the audit as the reason.
             log.warn("Payment method {} could not be started for {}: {}", methodCode, transaction.getId(),
                     ex.getClass().getSimpleName());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, NOT_AVAILABLE);
+            throw providerFailure(ex, transaction);
         }
         if (result == null || result.providerReference() == null || result.redirectUrl() == null) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, NOT_AVAILABLE);
@@ -217,6 +220,18 @@ public class CheckoutService {
             throw conflictFor(transaction);
         }
         return transaction;
+    }
+
+    private static ApiException providerFailure(RuntimeException ex, PspTransaction transaction) {
+        PaymentProviderException.Kind kind = ex instanceof PaymentProviderException provider
+                ? provider.kind()
+                : PaymentProviderException.Kind.UNAVAILABLE;
+        return switch (kind) {
+            case UNSUPPORTED_CURRENCY -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "Plaćanje karticom nije podržano za valutu " + transaction.getCurrency() + ".");
+            case REJECTED -> new ApiException(HttpStatus.BAD_GATEWAY, REJECTED_BY_BANK);
+            case UNAVAILABLE -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, NOT_AVAILABLE);
+        };
     }
 
     private static ApiException conflictFor(PspTransaction transaction) {

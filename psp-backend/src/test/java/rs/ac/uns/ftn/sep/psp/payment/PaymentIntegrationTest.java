@@ -55,6 +55,8 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
     /** Bank status answers by STAN (JSON); missing STAN -> CREATED. */
     protected static final Map<String, String> BANK_STATUS = new ConcurrentHashMap<>();
     protected static volatile boolean bankDown;
+    /** When set, the bank answers POST payment-requests with this response (e.g. 422 / 400 ProblemDetail). */
+    protected static volatile BankError bankError;
     /** Remaining webhook responses with status 500 per eventId before the shop answers 200. */
     protected static final Map<String, AtomicInteger> SHOP_FAILURES = new ConcurrentHashMap<>();
 
@@ -68,6 +70,10 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
                         return new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START);
                     }
                     BANK_REQUESTS.add(request);
+                    BankError error = bankError;
+                    if ("POST".equals(request.getMethod()) && error != null) {
+                        return json(error.status(), error.body());
+                    }
                     if ("POST".equals(request.getMethod())) {
                         String paymentId = "pid-" + UUID.randomUUID();
                         String path = request.getBody().clone().readUtf8().contains("\"type\":\"QR\"") ? "/pay/qr/" : "/pay/";
@@ -221,5 +227,8 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
     }
 
     public record PayingMerchant(TestMerchant api, String bankMerchantId, String bankKey) {
+    }
+
+    public record BankError(int status, String body) {
     }
 }

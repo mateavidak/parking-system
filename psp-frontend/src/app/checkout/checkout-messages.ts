@@ -6,6 +6,7 @@ export const CHECKOUT_MESSAGES: Record<number, string> = {
   410: 'Link za plaćanje je istekao',
   409: 'Plaćanje je već obrađeno ili započeto',
   501: 'Ovaj način plaćanja još nije dostupan',
+  502: 'Banka je odbila zahtev za plaćanje.',
   503: 'Banka trenutno nije dostupna, pokušajte ponovo',
 };
 
@@ -14,11 +15,15 @@ export function checkoutMessage(error: unknown): string {
     if (error.status === 0) {
       return 'Server nije dostupan. Proverite vezu i pokušajte ponovo.';
     }
+    const detail = (error.error as { detail?: string } | null)?.detail;
+    // 422: the server names the reason (e.g. card payment not supported for the currency).
+    if (error.status === 422) {
+      return detail || 'Izabrani način plaćanja nije podržan za ovo plaćanje.';
+    }
     const known = CHECKOUT_MESSAGES[error.status];
     if (known) {
       return known;
     }
-    const detail = (error.error as { detail?: string } | null)?.detail;
     if (error.status === 400 && detail) {
       return detail;
     }
