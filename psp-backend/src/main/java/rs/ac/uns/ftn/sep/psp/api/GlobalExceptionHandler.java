@@ -46,6 +46,7 @@ public class GlobalExceptionHandler {
             problem.setProperty("errors", ex.getErrors().stream()
                     .map(message -> new FieldViolation(null, message)).toList());
         }
+        ex.getProperties().forEach(problem::setProperty);
         return problem;
     }
 
