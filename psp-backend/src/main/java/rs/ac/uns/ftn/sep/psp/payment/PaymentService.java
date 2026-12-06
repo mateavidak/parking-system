@@ -36,6 +36,7 @@ import rs.ac.uns.ftn.sep.psp.service.AuditService;
 public class PaymentService {
 
     private static final Pattern CURRENCY = Pattern.compile("^[A-Z]{3}$");
+    private static final Pattern GLOBAL_TRANSACTION_ID = Pattern.compile("^[A-Za-z0-9._:-]{1,255}$");
     private static final int MAX_SCALE = 2;
     private static final int MAX_PRECISION = 19;
 
@@ -143,6 +144,19 @@ public class PaymentService {
         UUID orderId = parseUuid(merchantOrderId);
         PspTransaction transaction = orderId == null ? null
                 : repository.findByMerchantIdAndMerchantOrderId(principal.merchantId(), orderId).orElse(null);
+        return statusOf(principal, transaction);
+    }
+
+    /** Spec 6b: same as {@link #status}, found by the bank's GLOBAL_TRANSACTION_ID (only own transactions). */
+    public PaymentStatusResponse statusByGlobalTransactionId(MerchantPrincipal principal, String globalTransactionId) {
+        PspTransaction transaction = globalTransactionId == null
+                || !GLOBAL_TRANSACTION_ID.matcher(globalTransactionId).matches() ? null
+                : repository.findFirstByMerchantIdAndGlobalTransactionIdOrderByCreatedAtDesc(principal.merchantId(),
+                        globalTransactionId).orElse(null);
+        return statusOf(principal, transaction);
+    }
+
+    private PaymentStatusResponse statusOf(MerchantPrincipal principal, PspTransaction transaction) {
         if (transaction == null) {
             throw ApiException.notFound("Transakcija nije pronađena");
         }

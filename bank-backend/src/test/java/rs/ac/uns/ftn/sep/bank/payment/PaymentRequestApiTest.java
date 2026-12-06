@@ -69,7 +69,8 @@ class PaymentRequestApiTest extends BankIntegrationTest {
         mvc.perform(signedPost(PATH, requestBody("0", "RSD", randomStan(), nowIso()), HMAC_KEY, now()))
                 .andExpect(status().isBadRequest());
         mvc.perform(signedPost(PATH, requestBody("10.00", "GBP", randomStan(), nowIso()), HMAC_KEY, now()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_CURRENCY"));
         mvc.perform(signedPost(PATH, requestBody("10.00", "RSD", "12345", nowIso()), HMAC_KEY, now()))
                 .andExpect(status().isBadRequest());
         String unknownType = requestBody("10.00", "RSD", randomStan(), nowIso())

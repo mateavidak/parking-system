@@ -38,6 +38,10 @@ public interface PaymentTransactionRepository extends JpaRepository<PspTransacti
 
     Optional<PspTransaction> findFirstByProviderReference(String providerReference);
 
+    /** GLOBAL_TRANSACTION_ID has no unique index, so the newest transaction of that merchant wins. */
+    Optional<PspTransaction> findFirstByMerchantIdAndGlobalTransactionIdOrderByCreatedAtDesc(UUID merchantId,
+            String globalTransactionId);
+
     Optional<PspTransaction> findByPaymentMethodCodeAndProviderReferenceAndStanAndPspTimestamp(
             String paymentMethodCode, String providerReference, String stan, Instant pspTimestamp);
 

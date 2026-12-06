@@ -12,6 +12,7 @@ import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import rs.ac.uns.ftn.sep.psp.config.HttpClientConfig;
@@ -31,6 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 class BankApiClient {
 
     static final String PAYMENT_REQUESTS = "/api/v1/payment-requests";
+    static final String UNSUPPORTED_CURRENCY = "UNSUPPORTED_CURRENCY";
 
     private final RestClient restClient;
     private final HmacSigner hmacSigner;
@@ -92,8 +94,27 @@ class BankApiClient {
             return new CreatedPaymentRequest(paymentId, paymentUrl, expiresAt == null ? null : Instant.parse(expiresAt));
         } catch (PaymentProviderException ex) {
             throw ex;
+        } catch (HttpClientErrorException ex) {
+            PaymentProviderException.Kind kind = isUnsupportedCurrency(ex)
+                    ? PaymentProviderException.Kind.UNSUPPORTED_CURRENCY
+                    : PaymentProviderException.Kind.REJECTED;
+            throw new PaymentProviderException(kind,
+                    "Bank rejected the payment request: HTTP " + ex.getStatusCode().value(), ex);
         } catch (RuntimeException ex) {
             throw new PaymentProviderException("Bank payment request failed: " + ex.getClass().getSimpleName(), ex);
+        }
+    }
+
+    /** 422 ProblemDetail with {@code code = UNSUPPORTED_CURRENCY} (bank has no exchange rate for it). */
+    private boolean isUnsupportedCurrency(HttpClientErrorException ex) {
+        if (ex.getStatusCode().value() != 422) {
+            return false;
+        }
+        try {
+            return UNSUPPORTED_CURRENCY.equals(BankPaymentCredentials.text(
+                    jsonMapper.readTree(ex.getResponseBodyAsString()), "code"));
+        } catch (RuntimeException parseError) {
+            return false;
         }
     }
 

@@ -10,9 +10,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import okhttp3.mockwebserver.RecordedRequest;
+import rs.ac.uns.ftn.sep.psp.domain.AuditOutcome;
 import rs.ac.uns.ftn.sep.psp.domain.PspTransaction;
 import rs.ac.uns.ftn.sep.psp.domain.PspTransactionStatus;
 import tools.jackson.databind.JsonNode;
@@ -132,6 +134,45 @@ class CheckoutTest extends PaymentIntegrationTest {
         assertThat(transactionRepository.findById(id).orElseThrow().getStatus()).isEqualTo(PspTransactionStatus.CREATED);
         mvc.perform(selectMethod(tokenOf(initiated), "CARD")).andExpect(status().isOk());
         assertThat(transactionRepository.findById(id).orElseThrow().getStatus()).isEqualTo(PspTransactionStatus.PENDING);
+    }
+
+    @Test
+    void unsupportedCurrencyGives422AndTransactionStaysCreated() throws Exception {
+        PayingMerchant merchant = createCardMerchant();
+        MvcResult initiatedResult = mvc.perform(signed("POST", "/api/v1/payments", merchant.api(),
+                initiateBody("10.00", "GBP", UUID.randomUUID()))).andExpect(status().isCreated()).andReturn();
+        JsonNode initiated = json.readTree(initiatedResult.getResponse().getContentAsString());
+        UUID id = UUID.fromString(initiated.get("pspTransactionId").asString());
+        bankError = new BankError(422, "{\"type\":\"about:blank\",\"title\":\"Unprocessable Content\",\"status\":422,"
+                + "\"detail\":\"Nepodržana valuta\",\"code\":\"UNSUPPORTED_CURRENCY\"}");
+        try {
+            mvc.perform(selectMethod(tokenOf(initiated), "CARD"))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.detail").value("Plaćanje karticom nije podržano za valutu GBP."));
+        } finally {
+            bankError = null;
+        }
+        assertThat(transactionRepository.findById(id).orElseThrow().getStatus()).isEqualTo(PspTransactionStatus.CREATED);
+        assertThat(auditLogRepository.findAll()).anyMatch(a -> id.toString().equals(a.getEntityId())
+                && a.getOutcome() == AuditOutcome.FAILURE && a.getDetails() != null
+                && a.getDetails().contains("valutu GBP"));
+    }
+
+    @Test
+    void otherBankClientErrorGives502AndTransactionStaysCreated() throws Exception {
+        PayingMerchant merchant = createCardMerchant();
+        JsonNode initiated = initiate(merchant, "240.00", UUID.randomUUID());
+        UUID id = UUID.fromString(initiated.get("pspTransactionId").asString());
+        bankError = new BankError(400, "{\"status\":400,\"detail\":\"STAN mora imati tačno 6 cifara\"}");
+        try {
+            mvc.perform(selectMethod(tokenOf(initiated), "CARD"))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(jsonPath("$.detail").value("Banka je odbila zahtev za plaćanje."));
+        } finally {
+            bankError = null;
+        }
+        assertThat(transactionRepository.findById(id).orElseThrow().getStatus()).isEqualTo(PspTransactionStatus.CREATED);
+        mvc.perform(selectMethod(tokenOf(initiated), "CARD")).andExpect(status().isOk());
     }
 
     @Test

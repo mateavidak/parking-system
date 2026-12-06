@@ -98,3 +98,4 @@ Headeri kao za inicijalizaciju (Z3, `rawBody = ""`). Odgovor:
 ```
 
 Za `PENDING` transakciju PSP pre odgovora proverava status kod banke. Tuđa ili nepostojeća transakcija daje `404`.
+Po `GLOBAL_TRANSACTION_ID` (specifikacija 6b): `GET {PSP_BACKEND_URL}/api/v1/payments/by-global-transaction/{globalTransactionId}/status`, ista autentifikacija i isti odgovor; tuđa ili nepoznata daje `404` (`bash scripts/get-payment-status.sh --gtid <id>`).
