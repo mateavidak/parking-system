@@ -55,6 +55,7 @@ import { SecretList } from '../shared/secret-list';
                     <button class="btn btn-outline btn-sm" type="button" [disabled]="busy()" (click)="setStatus(m, 'ACTIVE')">Aktiviraj</button>
                   }
                   <button class="btn btn-outline btn-sm" type="button" [disabled]="busy()" (click)="resetPassword(m)">Resetuj lozinku</button>
+                  <button class="btn btn-outline btn-sm" type="button" [disabled]="busy()" (click)="resetMfa(m)">Resetuj MFA</button>
                 </td>
               </tr>
             } @empty {
@@ -113,6 +114,15 @@ export class Merchants implements OnInit {
     this.run(this.api.resetAdminPassword(merchant.id), (result) => {
       this.notice.set('');
       this.reset.set(result);
+    });
+  }
+
+  resetMfa(merchant: MerchantSummary): void {
+    if (!confirm(`Resetovati MFA administratora klijenta „${merchant.name}“?`)) {
+      return;
+    }
+    this.run(this.api.resetAdminMfa(merchant.id), () => {
+      this.notice.set('MFA je resetovan. Klijent ga ponovo podešava pri sledećoj prijavi.');
     });
   }
 
