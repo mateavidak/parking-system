@@ -52,7 +52,7 @@ Tok testa: otvori `paymentUrl` -> izaberi „Platna kartica” -> „Nastavi na 
 - `PaymentReconciler` radi na 60 s:
   - `CREATED` kome je istekao link -> `EXPIRED`;
   - `PENDING` starija od 2 min -> upit statusa banci;
-  - `PENDING` postaje `EXPIRED` tek kad banka to javi, ili kad prođe i rok forme banke (`expires_at` posle izbora načina) plus 2 min, a banka i dalje ne vraća konačan ishod.
+  - `PENDING` menja status samo na osnovu odgovora banke, i posle isteka roka; dok je banka nedostupna, ostaje `PENDING` i proverava se u sledećem krugu, a ako banka odgovori da zahtev ne postoji (404), postaje `EXPIRED` kad prođe rok (`expires_at`) plus 2 min.
 - PSP nikad ne prima ni ne čuva ceo PAN ni sigurnosni kod, nego samo `maskedPan` (prvih 6 i poslednje 4 cifre).
 
 ## Ugovor za klijenta (parking-backend)

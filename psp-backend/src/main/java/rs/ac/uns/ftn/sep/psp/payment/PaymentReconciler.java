@@ -24,10 +24,10 @@ import rs.ac.uns.ftn.sep.psp.plugin.PluginPaymentStatus;
  * <ul>
  * <li>CREATED past expires_at (no payment was started) -> EXPIRED.</li>
  * <li>PENDING older than {@code reconcile-after-minutes} -> status query to the provider (plugin) and
- * StatusApplier. For PENDING, expires_at is the deadline of the provider form, so a PENDING
- * transaction becomes EXPIRED only when the provider reports EXPIRED, or when that deadline passed more
- * than {@code reconcile-after-minutes} ago and the query still returns no final outcome.
- * QR requires a final result from the bank even after the deadline.</li>
+ * StatusApplier. Only the provider's answer ends a PENDING payment, also after its deadline: without
+ * a final answer it stays PENDING (the money may already be reserved) and is asked about again. If the
+ * provider answers that it has no such payment, the transaction becomes EXPIRED once expires_at passed
+ * more than {@code reconcile-after-minutes} ago.</li>
  * </ul>
  */
 @Component
@@ -94,6 +94,7 @@ public class PaymentReconciler {
         Optional<PaymentPlugin> plugin = plugins.find(transaction.getPaymentMethodCode());
         PspTransactionStatus reported = null;
         PluginPaymentStatus status = null;
+        boolean unknownToProvider = false;
         if (plugin.isPresent()) {
             try {
                 status = plugin.get().getStatus(new PaymentStatusQuery(transaction.getId(),
@@ -101,18 +102,21 @@ public class PaymentReconciler {
                         configs.decrypt(transaction.getMerchantId(), transaction.getPaymentMethodCode())));
                 reported = status == null ? null : PaymentStatuses.parse(status.status());
             } catch (RuntimeException ex) {
-                log.warn("Status query for transaction {} failed: {}", transactionId, ex.getClass().getSimpleName());
+                unknownToProvider = ex instanceof PaymentProviderException provider
+                        && provider.kind() == PaymentProviderException.Kind.NOT_FOUND;
+                log.warn("Status query for order {} failed: {}",
+                        transaction.getMerchantOrderId(),
+                        unknownToProvider ? "payment unknown to the provider" : ex.getClass().getSimpleName());
             }
+        } else {
+            log.warn("No plugin for order {}, transaction stays PENDING", transaction.getMerchantOrderId());
         }
         if (reported != null && PaymentStatuses.isFinal(reported)) {
             statusApplier.apply(transactionId, new StatusApplier.StatusUpdate(reported, status.externalTransactionId(),
                     status.occurredAt(), status.maskedPan()), ACTOR, "status query");
-            return;
-        }
-        if (!"QR".equals(transaction.getPaymentMethodCode())
-                && transaction.getExpiresAt().plus(after()).isBefore(clock.instant())) {
+        } else if (unknownToProvider && transaction.getExpiresAt().plus(after()).isBefore(clock.instant())) {
             statusApplier.apply(transactionId, StatusApplier.StatusUpdate.of(PspTransactionStatus.EXPIRED), ACTOR,
-                    "reconciler: provider deadline passed without a final outcome");
+                    "status query: payment unknown to the provider after the deadline");
         }
     }
 

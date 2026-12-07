@@ -55,6 +55,7 @@ public class CheckoutService {
     private static final Logger log = LoggerFactory.getLogger(CheckoutService.class);
     private static final Pattern METHOD_CODE = Pattern.compile("^[A-Z0-9_]{1,30}$");
     private static final String CUSTOMER = "customer";
+    static final String MERCHANT_SUSPENDED = "MERCHANT_SUSPENDED";
     static final String NOT_AVAILABLE = "Banka trenutno nije dostupna, pokušajte ponovo";
     static final String REJECTED_BY_BANK = "Banka je odbila zahtev za plaćanje.";
 
@@ -203,13 +204,19 @@ public class CheckoutService {
                 + URLEncoder.encode(transaction.getMerchantOrderId().toString(), StandardCharsets.UTF_8));
     }
 
-    /** Transaction of a valid token that can still be paid; expires it on the fly when needed. */
+    /**
+     * Transaction of a valid token that can still be paid; expires it on the fly when needed. A link of a
+     * suspended merchant is refused and its transaction stays unchanged (it works again after activation).
+     */
     private PspTransaction usableTransaction(String token) {
         if (!tokens.isWellFormed(token)) {
             throw ApiException.notFound("Nepoznat link za plaćanje");
         }
         PspTransaction transaction = repository.findByPaymentTokenHash(tokens.hash(token))
                 .orElseThrow(() -> ApiException.notFound("Nepoznat link za plaćanje"));
+        if (!merchantRepository.findById(transaction.getMerchantId()).orElseThrow().isActive()) {
+            throw ApiException.forbidden("Prodavac trenutno ne prima plaćanja.").withProperty("code", MERCHANT_SUSPENDED);
+        }
         Instant now = clock.instant();
         if (transaction.getStatus() == PspTransactionStatus.CREATED && !now.isBefore(transaction.getExpiresAt())) {
             statusApplier.apply(transaction.getId(), StatusApplier.StatusUpdate.of(PspTransactionStatus.EXPIRED),
@@ -228,8 +235,8 @@ public class CheckoutService {
                 : PaymentProviderException.Kind.UNAVAILABLE;
         return switch (kind) {
             case UNSUPPORTED_CURRENCY -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
-                    "Plaćanje karticom nije podržano za valutu " + transaction.getCurrency() + ".");
-            case REJECTED -> new ApiException(HttpStatus.BAD_GATEWAY, REJECTED_BY_BANK);
+                    "Izabrani način plaćanja nije podržan za valutu " + transaction.getCurrency() + ".");
+            case REJECTED, NOT_FOUND -> new ApiException(HttpStatus.BAD_GATEWAY, REJECTED_BY_BANK);
             case UNAVAILABLE -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, NOT_AVAILABLE);
         };
     }

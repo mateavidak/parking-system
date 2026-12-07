@@ -167,6 +167,31 @@ public class AdminMerchantService {
         return new ResetPasswordResponse(merchantId, admin.getUsername(), temporaryPassword);
     }
 
+    /**
+     * Lost phone: the merchant's administrator sets up MFA again at the next login. Password and failed
+     * attempts stay unchanged; every token is revoked. Only MERCHANT_ADMIN users can be reset here.
+     */
+    public void resetAdminMfa(UUID merchantId, String actor) {
+        try {
+            tx.executeWithoutResult(status -> {
+                if (!merchantRepository.existsById(merchantId)) {
+                    throw ApiException.notFound("Klijent nije pronađen");
+                }
+                PspUser user = userRepository.findFirstByMerchantIdAndRole(merchantId, UserRole.MERCHANT_ADMIN)
+                        .orElseThrow(() -> ApiException.notFound("Administrator klijenta nije pronađen"));
+                user.setMfaEnabled(false);
+                user.setMfaSecretEncrypted(null);
+                user.setMfaLastUsedStep(null);
+                user.incrementTokenVersion();
+            });
+        } catch (ApiException ex) {
+            auditService.failure(actor, AuditActions.ADMIN_MFA_RESET, AuditActions.ENTITY_MERCHANT, merchantId,
+                    ex.getMessage());
+            throw ex;
+        }
+        auditService.success(actor, AuditActions.ADMIN_MFA_RESET, AuditActions.ENTITY_MERCHANT, merchantId, null);
+    }
+
     private String newMerchantCode() {
         for (int i = 0; i < MAX_CODE_ATTEMPTS; i++) {
             String code = dashboard.merchantCodePrefix()
