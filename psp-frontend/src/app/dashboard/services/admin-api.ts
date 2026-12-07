@@ -50,6 +50,10 @@ export class AdminApi {
     );
   }
 
+  resetAdminMfa(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/merchants/${id}/admin/reset-mfa`, {});
+  }
+
   paymentMethods(): Observable<PaymentMethodView[]> {
     return this.http.get<PaymentMethodView[]>(`${this.base}/payment-methods`);
   }

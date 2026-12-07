@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -15,6 +16,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import okhttp3.mockwebserver.RecordedRequest;
 import rs.ac.uns.ftn.sep.psp.domain.AuditOutcome;
+import rs.ac.uns.ftn.sep.psp.domain.Merchant;
+import rs.ac.uns.ftn.sep.psp.domain.MerchantStatus;
 import rs.ac.uns.ftn.sep.psp.domain.PspTransaction;
 import rs.ac.uns.ftn.sep.psp.domain.PspTransactionStatus;
 import tools.jackson.databind.JsonNode;
@@ -148,7 +151,7 @@ class CheckoutTest extends PaymentIntegrationTest {
         try {
             mvc.perform(selectMethod(tokenOf(initiated), "CARD"))
                     .andExpect(status().isUnprocessableContent())
-                    .andExpect(jsonPath("$.detail").value("Plaćanje karticom nije podržano za valutu GBP."));
+                    .andExpect(jsonPath("$.detail").value("Izabrani način plaćanja nije podržan za valutu GBP."));
         } finally {
             bankError = null;
         }
@@ -204,6 +207,58 @@ class CheckoutTest extends PaymentIntegrationTest {
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/checkout/bank-return").param("paymentId", "nepoznat"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Location",
                         "https://localhost:4202/pay/error"));
+    }
+
+    @Test
+    void suspendedMerchantLinkIs403UntilReactivation() throws Exception {
+        PayingMerchant merchant = createCardMerchant();
+        JsonNode initiated = initiate(merchant, "240.00", UUID.randomUUID());
+        UUID id = UUID.fromString(initiated.get("pspTransactionId").asString());
+        JsonNode started = initiate(merchant, "240.00", UUID.randomUUID());
+        mvc.perform(selectMethod(tokenOf(started), "CARD")).andExpect(status().isOk());
+        UUID startedId = UUID.fromString(started.get("pspTransactionId").asString());
+
+        setMerchantStatus(merchant, MerchantStatus.SUSPENDED);
+        int bankRequests = BANK_REQUESTS.size();
+        for (JsonNode link : List.of(initiated, started)) {
+            mvc.perform(MockMvcRequestBuilders.get("/api/v1/checkout/" + tokenOf(link)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("MERCHANT_SUSPENDED"))
+                    .andExpect(jsonPath("$.detail").value("Prodavac trenutno ne prima plaćanja."));
+            mvc.perform(selectMethod(tokenOf(link), "CARD"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("MERCHANT_SUSPENDED"));
+        }
+        assertThat(BANK_REQUESTS).hasSize(bankRequests);
+        assertThat(transactionRepository.findById(id).orElseThrow().getStatus()).isEqualTo(PspTransactionStatus.CREATED);
+        assertThat(transactionRepository.findById(startedId).orElseThrow().getStatus())
+                .isEqualTo(PspTransactionStatus.PENDING);
+
+        setMerchantStatus(merchant, MerchantStatus.ACTIVE);
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/checkout/" + tokenOf(initiated))).andExpect(status().isOk());
+        mvc.perform(selectMethod(tokenOf(initiated), "CARD")).andExpect(status().isOk());
+    }
+
+    @Test
+    void startedPaymentOfSuspendedMerchantIsStillCompleted() throws Exception {
+        PayingMerchant merchant = createCardMerchant();
+        PspTransaction transaction = pendingCardPayment(merchant);
+        setMerchantStatus(merchant, MerchantStatus.SUSPENDED);
+
+        mvc.perform(bankCallback(merchant, transaction, "RESERVED", merchant.bankKey())).andExpect(status().isOk());
+        assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.SUCCESS);
+        assertThat(outboxOf(transaction)).hasSize(1);
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/checkout/bank-return")
+                        .param("paymentId", transaction.getProviderReference()))
+                .andExpect(status().isSeeOther())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Location",
+                        "https://localhost:4201/payment/success?merchantOrderId=" + transaction.getMerchantOrderId()));
+    }
+
+    private void setMerchantStatus(PayingMerchant merchant, MerchantStatus newStatus) {
+        Merchant entity = merchantRepository.findById(merchant.api().id()).orElseThrow();
+        entity.setStatus(newStatus);
+        merchantRepository.save(entity);
     }
 
     @Test

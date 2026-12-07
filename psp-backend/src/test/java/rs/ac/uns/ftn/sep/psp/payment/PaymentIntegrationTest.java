@@ -54,6 +54,8 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
     protected static final List<RecordedRequest> WEBHOOKS = new CopyOnWriteArrayList<>();
     /** Bank status answers by STAN (JSON); missing STAN -> CREATED. */
     protected static final Map<String, String> BANK_STATUS = new ConcurrentHashMap<>();
+    /** HTTP error of the bank status query by STAN (e.g. 404 unknown request, 503). */
+    protected static final Map<String, Integer> BANK_STATUS_ERRORS = new ConcurrentHashMap<>();
     protected static volatile boolean bankDown;
     /** When set, the bank answers POST payment-requests with this response (e.g. 422 / 400 ProblemDetail). */
     protected static volatile BankError bankError;
@@ -82,6 +84,9 @@ public abstract class PaymentIntegrationTest extends IntegrationTest {
                                 + Instant.now().plus(15, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS) + "\"}");
                     }
                     String stan = request.getRequestUrl().queryParameter("stan");
+                    if (BANK_STATUS_ERRORS.containsKey(stan)) {
+                        return json(BANK_STATUS_ERRORS.get(stan), "{\"detail\":\"test\"}");
+                    }
                     return json(200, BANK_STATUS.getOrDefault(stan,
                             "{\"status\":\"CREATED\",\"globalTransactionId\":null,\"acquirerTimestamp\":null,\"maskedPan\":null}"));
                 }

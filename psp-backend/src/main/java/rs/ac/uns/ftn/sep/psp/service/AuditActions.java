@@ -17,6 +17,7 @@ public final class AuditActions {
     public static final String MERCHANT_REGISTERED = "MERCHANT_REGISTERED";
     public static final String MERCHANT_STATUS_CHANGE = "MERCHANT_STATUS_CHANGE";
     public static final String MERCHANT_ADMIN_PASSWORD_RESET = "MERCHANT_ADMIN_PASSWORD_RESET";
+    public static final String ADMIN_MFA_RESET = "ADMIN_MFA_RESET";
     public static final String MERCHANT_SETTINGS_UPDATE = "MERCHANT_SETTINGS_UPDATE";
     public static final String MERCHANT_CREDENTIALS_ROTATE = "MERCHANT_CREDENTIALS_ROTATE";
     public static final String PAYMENT_METHOD_ADDED = "PAYMENT_METHOD_ADDED";

@@ -105,9 +105,9 @@ Sve komande se pokreću iz korena repozitorijuma, u Git Bash-u.
 ## Dokumentacija
 
 - [Konvencije projekta](docs/KONVENCIJE.md): verzije, portovi, env varijable, šabloni, rečnik, Flyway, Git
-- [Arhitektura](docs/dizajn/arhitektura/arhitektura.md)
-- [PSP](docs/dizajn/psp/psp.md)
-- [Banka](docs/dizajn/banka/banka.md)
-- [Parking](docs/dizajn/parking/parking.md)
-- [Plugini (PayPal, kripto)](docs/dizajn/plugini/plugini.md)
+- Arhitektura: [komponente](docs/dizajn/arhitektura/komponente.svg), [deployment](docs/dizajn/arhitektura/deployment.svg)
+- PSP: [ER model](docs/dizajn/psp/er-psp.svg), [SD-01](docs/dizajn/psp/SD-01-inicijalizacija-placanja.svg), [SD-10](docs/dizajn/psp/SD-10-registracija-klijenta-i-prijava.svg), [SD-11](docs/dizajn/psp/SD-11-nacini-placanja-i-plugini.svg)
+- Banka: [ER model](docs/dizajn/banka/er-banka.svg), [SD-02](docs/dizajn/banka/SD-02-placanje-karticom.svg)
+- Parking: [ER model](docs/dizajn/parking/er-parking.svg), [SD-06](docs/dizajn/parking/SD-06-potvrda-placanja-i-aktivacija.svg), [SD-07](docs/dizajn/parking/SD-07-produzenje-parking-sesije.svg), [SD-08](docs/dizajn/parking/SD-08-obavestenje-pred-istek.svg)
+- Plugini: [ER PayPal](docs/dizajn/plugini/er-paypal.svg), [ER kripto](docs/dizajn/plugini/er-kripto.svg), [SD-03](docs/dizajn/plugini/SD-03-placanje-qr-kodom.svg), [SD-04](docs/dizajn/plugini/SD-04-placanje-paypalom.svg), [SD-05](docs/dizajn/plugini/SD-05-placanje-kriptovalutom.svg), [SD-09](docs/dizajn/plugini/SD-09-refundacija.svg)
 - [Sertifikati](infra/certs/README.md)

@@ -138,6 +138,9 @@ class BankApiClient {
             String acquirer = BankPaymentCredentials.text(node, "acquirerTimestamp");
             return new BankStatus(BankPaymentCredentials.text(node, "status"), BankPaymentCredentials.text(node, "globalTransactionId"),
                     acquirer == null ? null : Instant.parse(acquirer), BankPaymentCredentials.text(node, "maskedPan"));
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new PaymentProviderException(PaymentProviderException.Kind.NOT_FOUND,
+                    "Bank does not know the payment request", ex);
         } catch (RuntimeException ex) {
             throw new PaymentProviderException("Bank status query failed: " + ex.getClass().getSimpleName(), ex);
         }

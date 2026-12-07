@@ -10,13 +10,21 @@ export const CHECKOUT_MESSAGES: Record<number, string> = {
   503: 'Banka trenutno nije dostupna, pokušajte ponovo',
 };
 
+/** Messages per ProblemDetail code, for errors that the HTTP status alone does not explain. */
+export const CHECKOUT_CODE_MESSAGES: Record<string, string> = {
+  MERCHANT_SUSPENDED: 'Prodavac trenutno ne prima plaćanja.',
+};
+
 export function checkoutMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) {
       return 'Server nije dostupan. Proverite vezu i pokušajte ponovo.';
     }
-    const detail = (error.error as { detail?: string } | null)?.detail;
-    // 422: the server names the reason (e.g. card payment not supported for the currency).
+    const { detail, code } = (error.error ?? {}) as { detail?: string; code?: string };
+    if (code && CHECKOUT_CODE_MESSAGES[code]) {
+      return CHECKOUT_CODE_MESSAGES[code];
+    }
+    // 422: the server names the reason (e.g. the currency is not supported).
     if (error.status === 422) {
       return detail || 'Izabrani način plaćanja nije podržan za ovo plaćanje.';
     }

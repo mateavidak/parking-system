@@ -6,11 +6,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import okhttp3.mockwebserver.RecordedRequest;
 import rs.ac.uns.ftn.sep.psp.domain.PspTransaction;
@@ -138,21 +139,106 @@ class OutboxAndReconcilerTest extends PaymentIntegrationTest {
     }
 
     @Test
-    void pendingExpiresOnlyAfterProviderDeadline() throws Exception {
+    void pendingPastDeadlineStaysPendingWhileBankIsUnavailable() throws Exception {
+        PayingMerchant merchant = createCardMerchant();
+        PspTransaction transaction = pendingPastDeadline(merchant);
+        bankDown = true;
+        try {
+            reconciler.run();
+            mvc.perform(signed("GET", "/api/v1/payments/" + transaction.getMerchantOrderId() + "/status",
+                            merchant.api(), null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PENDING"));
+            mvc.perform(MockMvcRequestBuilders.get("/api/v1/checkout/bank-return")
+                            .param("paymentId", transaction.getProviderReference()))
+                    .andExpect(status().isSeeOther());
+        } finally {
+            bankDown = false;
+        }
+        assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.PENDING);
+        assertThat(outboxOf(transaction)).isEmpty();
+
+        // The bank is back but has no final outcome yet: still not decided by the PSP.
+        reconciler.run();
+        assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.PENDING);
+        assertThat(outboxOf(transaction)).isEmpty();
+    }
+
+    @Test
+    void pendingPastDeadlineExpiresWhenBankReportsExpired() throws Exception {
+        PspTransaction transaction = pendingPastDeadline(createCardMerchant());
+        BANK_STATUS.put(transaction.getStan(),
+                "{\"status\":\"EXPIRED\",\"globalTransactionId\":null,\"acquirerTimestamp\":null,\"maskedPan\":null}");
+        reconciler.run();
+        assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.EXPIRED);
+        assertThat(outboxOf(transaction)).hasSize(1);
+    }
+
+    @Test
+    void pendingPastDeadlineSucceedsWhenBankReportsReserved() throws Exception {
+        PspTransaction transaction = pendingPastDeadline(createCardMerchant());
+        BANK_STATUS.put(transaction.getStan(), "{\"status\":\"RESERVED\",\"globalTransactionId\":\"" + UUID.randomUUID()
+                + "\",\"acquirerTimestamp\":\"2026-12-01T12:00:00Z\",\"maskedPan\":\"555555******4444\"}");
+        reconciler.run();
+        assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.SUCCESS);
+        assertThat(outboxOf(transaction)).hasSize(1);
+    }
+
+    @Test
+    void pendingUnknownToBankExpiresOnlyAfterDeadline() throws Exception {
         PayingMerchant merchant = createCardMerchant();
         PspTransaction withinDeadline = pendingCardPayment(merchant);
-        PspTransaction pastDeadline = pendingCardPayment(merchant);
-        Timestamp old = Timestamp.from(Instant.now().minusSeconds(600));
-        jdbcTemplate.update("UPDATE psp_transaction SET updated_at = ? WHERE id IN (?, ?)", old,
-                withinDeadline.getId(), pastDeadline.getId());
+        // Past expires_at, but still within the grace period (reconcile-after-minutes).
+        PspTransaction withinGrace = pendingCardPayment(merchant);
+        PspTransaction pastDeadline = pendingPastDeadline(merchant);
+        for (PspTransaction transaction : List.of(withinDeadline, withinGrace, pastDeadline)) {
+            BANK_STATUS_ERRORS.put(transaction.getStan(), 404);
+        }
+        jdbcTemplate.update("UPDATE psp_transaction SET updated_at = ? WHERE id IN (?, ?)",
+                Timestamp.from(Instant.now().minusSeconds(600)), withinDeadline.getId(), withinGrace.getId());
         jdbcTemplate.update("UPDATE psp_transaction SET expires_at = ? WHERE id = ?",
-                Timestamp.from(Instant.now().minusSeconds(60L * (properties.reconcileAfterMinutes() + 1))),
-                pastDeadline.getId());
+                Timestamp.from(Instant.now().minusSeconds(1)), withinGrace.getId());
 
-        reconciler.run(); // bank answers CREATED for both
-        assertThat(reload(withinDeadline).getStatus()).isEqualTo(PspTransactionStatus.PENDING);
+        reconciler.run();
+        for (PspTransaction transaction : List.of(withinDeadline, withinGrace)) {
+            assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.PENDING);
+            assertThat(outboxOf(transaction)).isEmpty();
+        }
         assertThat(reload(pastDeadline).getStatus()).isEqualTo(PspTransactionStatus.EXPIRED);
-        Optional<OutboxEvent> event = outboxOf(pastDeadline).stream().findFirst();
-        assertThat(event).isPresent();
+        assertThat(outboxOf(pastDeadline)).hasSize(1);
+    }
+
+    @Test
+    void statusQueryAndBankReturnExpirePaymentUnknownToBankAfterDeadline() throws Exception {
+        PayingMerchant merchant = createCardMerchant();
+        PspTransaction queried = pendingPastDeadline(merchant);
+        PspTransaction returned = pendingPastDeadline(merchant);
+        BANK_STATUS_ERRORS.put(queried.getStan(), 404);
+        BANK_STATUS_ERRORS.put(returned.getStan(), 404);
+        mvc.perform(signed("GET", "/api/v1/payments/" + queried.getMerchantOrderId() + "/status", merchant.api(), null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EXPIRED"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/checkout/bank-return")
+                        .param("paymentId", returned.getProviderReference()))
+                .andExpect(status().isSeeOther());
+        assertThat(reload(returned).getStatus()).isEqualTo(PspTransactionStatus.EXPIRED);
+    }
+
+    @Test
+    void pendingPastDeadlineStaysPendingOnBankServerError() throws Exception {
+        PspTransaction transaction = pendingPastDeadline(createCardMerchant());
+        BANK_STATUS_ERRORS.put(transaction.getStan(), 503);
+        reconciler.run();
+        assertThat(reload(transaction).getStatus()).isEqualTo(PspTransactionStatus.PENDING);
+        assertThat(outboxOf(transaction)).isEmpty();
+    }
+
+    /** Card payment sent to the bank whose form deadline passed more than reconcile-after-minutes ago. */
+    private PspTransaction pendingPastDeadline(PayingMerchant merchant) throws Exception {
+        PspTransaction transaction = pendingCardPayment(merchant);
+        Timestamp past = Timestamp.from(Instant.now().minusSeconds(60L * (properties.reconcileAfterMinutes() + 1)));
+        jdbcTemplate.update("UPDATE psp_transaction SET updated_at = ?, expires_at = ? WHERE id = ?", past, past,
+                transaction.getId());
+        return transaction;
     }
 }

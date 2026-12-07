@@ -62,6 +62,20 @@ describe('CheckoutPage', () => {
     expect(element.querySelector('#continue')).toBeNull();
   });
 
+  it('shows that the merchant is suspended', () => {
+    vi.spyOn(api, 'get').mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 403, error: { code: 'MERCHANT_SUSPENDED' } }),
+      ),
+    );
+    const element = render();
+
+    expect(element.querySelector('#error')?.textContent).toContain(
+      'Prodavac trenutno ne prima plaćanja.',
+    );
+    expect(element.querySelector('#continue')).toBeNull();
+  });
+
   it('disables the button after the click and shows the 503 message', () => {
     vi.spyOn(api, 'get').mockReturnValue(of({ ...VIEW, methods: [VIEW.methods[0]] }));
     const select = vi
@@ -90,7 +104,7 @@ describe('CheckoutPage', () => {
         () =>
           new HttpErrorResponse({
             status: 422,
-            error: { detail: 'Plaćanje karticom nije podržano za valutu GBP.' },
+            error: { detail: 'Izabrani način plaćanja nije podržan za valutu GBP.' },
           }),
       ),
     );
@@ -104,7 +118,7 @@ describe('CheckoutPage', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('#error')?.textContent).toContain(
-      'Plaćanje karticom nije podržano za valutu GBP.',
+      'Izabrani način plaćanja nije podržan za valutu GBP.',
     );
     expect(element.querySelector<HTMLButtonElement>('#continue')?.disabled).toBe(false);
   });

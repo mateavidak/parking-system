@@ -10,7 +10,9 @@ public class PaymentProviderException extends RuntimeException {
         /** The provider does not support the currency of the transaction. */
         UNSUPPORTED_CURRENCY,
         /** The provider rejected the request (4xx other than an unsupported currency). */
-        REJECTED
+        REJECTED,
+        /** Status query: the provider answered that it has no such payment (404). */
+        NOT_FOUND
     }
 
     private final Kind kind;

@@ -75,6 +75,12 @@ public class AdminController {
         return merchantService.resetAdminPassword(id, actorResolver.actor(jwt));
     }
 
+    @PostMapping("/merchants/{id}/admin/reset-mfa")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetAdminMfa(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        merchantService.resetAdminMfa(id, actorResolver.actor(jwt));
+    }
+
     @GetMapping("/payment-methods")
     List<PaymentMethodView> paymentMethods() {
         return paymentMethodService.list();
